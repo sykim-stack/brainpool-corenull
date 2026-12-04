@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getOwnerKey } from '@/lib/ownerKey'
@@ -57,15 +57,15 @@ function getCountdown(bloomDate: string | null) {
   return { bloomed: false, label: `개화까지 ${days}일` }
 }
 
-export default function RoomClient() {
+export default function RoomClient({ initialData }: { initialData?: any } = {}) {
   const params = useParams()
   const roomId = params?.id as string
   const router = useRouter()
 
-  const [room, setRoom] = useState<Room | null>(null)
-  const [house, setHouse] = useState<House | null>(null)
-  const [posts, setPosts] = useState<Post[]>([])
-  const [loading, setLoading] = useState(true)
+  const [room, setRoom] = useState<Room | null>(initialData?.room || null)
+  const [house, setHouse] = useState<House | null>(initialData?.house || null)
+  const [posts, setPosts] = useState<Post[]>(initialData?.posts || [])
+  const [loading, setLoading] = useState(!initialData)
   const [error, setError] = useState<string | null>(null)
   const [isMember, setIsMember] = useState(false)
   const [showShare, setShowShare] = useState(false)
@@ -77,16 +77,20 @@ export default function RoomClient() {
   const [fruitLoading, setFruitLoading] = useState(false)
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('corenull_room_view')
-      if (saved === 'list' || saved === 'block') setViewMode(saved)
-    } catch {}
-  }, [])
+      try {
+        const saved = localStorage.getItem('corenull_room_view')
+        if (saved === 'list' || saved === 'block') setViewMode(saved)
+      } catch (e) {
+        console.error('[RoomClient] failed to read room view from localStorage:', e)
+      }
+    }, [])
 
   const setViewModePersist = (mode: 'list' | 'block') => {
-    setViewMode(mode)
-    try { localStorage.setItem('corenull_room_view', mode) } catch {}
-  }
+      setViewMode(mode)
+      try { localStorage.setItem('corenull_room_view', mode) } catch (e) {
+        console.error('[RoomClient] failed to persist room view to localStorage:', e)
+      }
+    }
 
   const isOwner = house?.owner_key === ownerKey
   const canWrite = isOwner || isMember
@@ -129,14 +133,7 @@ export default function RoomClient() {
     setFruitLoading(false)
   }
 
-  useEffect(() => {
-    if (!roomId) return
-    const ownerKey = getOwnerKey()
-    setOwnerKey(ownerKey)
-    fetchRoom(ownerKey)
-  }, [roomId])
-
-  async function fetchRoom(ownerKey: string) {
+  const fetchRoom = useCallback(async (ownerKey: string) => {
     setLoading(true)
     setError(null)
     try {
@@ -181,9 +178,38 @@ export default function RoomClient() {
       setError('불러오지 못했어요')
     }
     setLoading(false)
-  }
+  }, [roomId])
 
-  if (loading) {
+  useEffect(() => {
+    if (!roomId) return
+
+    // 서버에서 미리 전달된 데이터가 있으면 즉시 사용 (API 호출 제거)
+    if (initialData?.room) {
+      setRoom(initialData.room)
+      setHouse(initialData.house || null)
+      setPosts(initialData.posts || [])
+      setLoading(false)
+
+      // 멤버십 검증 (기존 API와 동일한 권한 조건)
+      if (initialData.members && initialData.owner_key) {
+        const ownerKey = getOwnerKey()
+        setOwnerKey(ownerKey)
+        const members = initialData.members || []
+        setIsMember(members.some((m: any) => m.owner_key === ownerKey || m.device_id === getDeviceId()))
+      } else {
+        const ownerKey = getOwnerKey()
+        setOwnerKey(ownerKey)
+      }
+      return
+    }
+
+    // 폴백: 기존 API 호출 방식
+    const ownerKey = getOwnerKey()
+    setOwnerKey(ownerKey)
+    fetchRoom(ownerKey)
+  }, [roomId, fetchRoom, initialData])
+
+if (loading) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '50vh', gap: '12px' }}>
         <div style={{ fontSize: 28 }}>📖</div>

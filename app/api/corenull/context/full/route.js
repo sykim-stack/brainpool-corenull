@@ -12,6 +12,7 @@ import { getSupabase, getSupabaseAdmin } from '@/lib/supabase'
 import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supabaseServer'
 import { fetchCoreHubOpportunities } from '@/lib/corehubAuthBridge'
 import { buildAllViewHints } from '@/lib/viewHints'
+import { loadHouseRoomSlotsOptimized } from './loadHouseRoomSlotsOptimized'
 
 const handler = async (req) => {
   const traceId = crypto.randomUUID()
@@ -329,46 +330,6 @@ async function buildAlleyNeighborsOptimized(supabase, currentHouseId, neighbors)
   }
 
   return alley
-}
-
-// 헬퍼: 집의 공개/이웃공개 방 + 최신 글 단일 쿼리로 조회
-async function loadHouseRoomSlotsOptimized(supabase, houseId) {
-  const { data: rooms } = await supabase
-    .from('corenull_rooms')
-    .select('id, room_name')
-    .eq('house_id', houseId)
-    .in('visibility', ['public', 'invite'])
-    .order('created_at', { ascending: true })
-    .limit(6)
-
-  if (!rooms?.length) return []
-
-  const roomIds = rooms.map(r => r.id)
-  const { data: posts } = await supabase
-    .from('messages')
-    .select('room_id, id, content, meta, created_at, type')
-    .in('room_id', roomIds)
-    .in('type', ['post', 'fruit'])
-    .not('meta', 'cs', '{"deleted":true}')
-    .order('created_at', { ascending: false })
-
-  const latestByRoom = {}
-  for (const p of posts || []) {
-    if (!latestByRoom[p.room_id]) latestByRoom[p.room_id] = p
-  }
-
-  return rooms.map(rm => ({
-    roomId: rm.id,
-    roomName: rm.room_name,
-    latestPost: latestByRoom[rm.id] ? {
-      id: latestByRoom[rm.id].id,
-      content: latestByRoom[rm.id].content,
-      media: latestByRoom[rm.id].meta?.media,
-      created_at: latestByRoom[rm.id].created_at,
-      comment_count: latestByRoom[rm.id].meta?.comment_count ?? 0,
-      room_id: rm.id,
-    } : null,
-  }))
 }
 
 function getRoomStatusLabel(rm) {

@@ -4,7 +4,7 @@ export type OwnerKey = string // 현재: device_id / 미래: user_id
 
 export type Visibility = 'public' | 'invite' | 'private'
 export type RoomType = 'normal' | 'seed'
-export type MessageType = 'post' | 'comment' | 'chat' | 'seed'
+export type MessageType = 'post' | 'comment' | 'chat' | 'seed' | 'fruit'
 
 export interface House {
   id: string
@@ -34,10 +34,15 @@ export interface Room {
 export interface Message {
   id: string
   room_id: string
+  house_id: string | null
+  owner_key: string
   type: MessageType
   content: string
   meta: Record<string, unknown>
   relations: Record<string, unknown>
+  language: string
+  translated_ko: string | null
+  translation_status: 'pending' | 'completed' | 'failed'
   created_at: string
 }
 

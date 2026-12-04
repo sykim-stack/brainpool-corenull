@@ -581,6 +581,101 @@ export type Database = {
           },
         ]
       }
+      corenull_message_outbox: {
+        Row: {
+          id: string
+          message_id: string | null
+          owner_key: string | null
+          fact_type: string | null
+          payload: Json | null
+          idempotency_key: string | null
+          status: string | null
+          attempts: number | null
+          next_attempt_at: string | null
+          last_error: string | null
+          event_id: string | null
+          source: string | null
+          event_type: string | null
+          source_record_id: string | null
+          source_revision: string | null
+          auth_user_id: string | null
+          house_id: string | null
+          room_id: string | null
+          payload_sha256: string | null
+          attempt_count: number | null
+          lease_token: string | null
+          lease_until: string | null
+          http_status: number | null
+          http_body: string | null
+          created_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          id?: string
+          message_id?: string
+          owner_key?: string
+          fact_type?: string
+          payload?: Json
+          idempotency_key?: string
+          status?: string
+          attempts?: number
+          next_attempt_at?: string | null
+          last_error?: string | null
+          event_id?: string
+          source?: string
+          event_type?: string
+          source_record_id?: string
+          source_revision?: string
+          auth_user_id?: string
+          house_id?: string
+          room_id?: string
+          payload_sha256?: string
+          attempt_count?: number
+          lease_token?: string
+          lease_until?: string | null
+          http_status?: number
+          http_body?: string
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          id?: string
+          message_id?: string
+          owner_key?: string
+          fact_type?: string
+          payload?: Json
+          idempotency_key?: string
+          status?: string
+          attempts?: number
+          next_attempt_at?: string | null
+          last_error?: string | null
+          event_id?: string
+          source?: string
+          event_type?: string
+          source_record_id?: string
+          source_revision?: string
+          auth_user_id?: string
+          house_id?: string
+          room_id?: string
+          payload_sha256?: string
+          attempt_count?: number
+          lease_token?: string
+          lease_until?: string | null
+          http_status?: number
+          http_body?: string
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "corenull_message_outbox_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       corenull_houses: {
               Row: {
                 created_at: string | null

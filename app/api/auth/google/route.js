@@ -29,7 +29,7 @@ export async function POST(request) {
   try {
     // Google ID 토큰 검증 (토큰의 aud가 Supabase에 등록된 Google client_id 와 일치해야 함)
     const {
-      data: { user },
+      data: { user, session },
       error,
     } = await supabase.auth.signInWithIdToken({
       provider: 'google',
@@ -55,11 +55,14 @@ export async function POST(request) {
       return Response.json({ _error: 'no_google_identity', traceId }, { status: 401 })
     }
 
-    // identity 매핑 (서버→서버)
+    // identity 매핑 (서버→서버, caller 인증 토큰 전달)
     const origin = new URL(request.url).origin
     const syncRes = await fetch(`${origin}/api/identity/sync`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
       body: JSON.stringify({
         provider: 'google',
         provider_sub: googleSub,

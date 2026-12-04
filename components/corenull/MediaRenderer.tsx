@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type MediaItem = {
   type: 'image' | 'video' | 'audio' | 'pdf' | 'file' | string
@@ -83,13 +83,13 @@ export default function MediaRenderer({
     setIndex((i) => (i + dir + slides.length) % slides.length)
   }
 
-  const goLightbox = (dir: -1 | 1) => {
+  const goLightbox = useCallback((dir: -1 | 1) => {
     if (slides.length < 2) return
     setLightbox((i) => {
       if (i === null) return 0
       return (i + dir + slides.length) % slides.length
     })
-  }
+  }, [slides.length])
 
   const onTouchStart = (e: React.TouchEvent) => {
     touchX.current = e.touches[0].clientX
@@ -118,7 +118,7 @@ export default function MediaRenderer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lightbox, slides.length])
+  }, [lightbox, slides.length, goLightbox])
 
   const guard = (e: React.SyntheticEvent) => {
     if (stopCardClick) e.stopPropagation()

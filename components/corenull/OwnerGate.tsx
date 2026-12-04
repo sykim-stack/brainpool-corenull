@@ -127,7 +127,8 @@ export default function OwnerGate() {
           <p style={styles.desc}>
             이 기기에서 아직 집이 연결되어 있지 않아요.
             <br />
-            기존 집을 연결하거나, 새로 시작하거나 Google 계정으로도 연결할 수 있어요.
+            기존 집을 연결하거나 새로 시작하세요.
+            Google 계정은 기존 집 복구 시에만 사용됩니다.
           </p>
 
           {mode === 'choice' && (

@@ -192,7 +192,9 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
           setLoading(false)
         }
       }
-    } catch {}
+    } catch (_e) {
+      // 캐시 읽기 실패 무시: 다음 경로로 진행
+    }
     if (!hasCache) setLoading(true)
     
     try {
@@ -247,7 +249,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
       const haveIds = new Set<string>()
       const chipSources: { hh: any; requestPending?: boolean; fromNeighbor?: boolean }[] = []
 
-      let discoverList = (discRes.data || []).filter((h: any) => h?.id)
+      const discoverList = (discRes.data || []).filter((h: any) => h?.id)
       for (const hh of discoverList) {
         if (!hh?.id || haveIds.has(hh.id) || hh.id === active.id) continue
         haveIds.add(hh.id)
@@ -381,11 +383,13 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
           myPosts: finalMyPosts,
           bookmarks: bmRes.data || [],
         }))
-      } catch {}
+      } catch (_e) {
+      // 캐시 읽기 실패 무시: 다음 경로로 진행
+    }
     } finally {
       setLoading(false)
     }
-  }, [router, isServerComponent])
+  }, [isServerComponent])
 
   // 클라이언트 폴백용 useEffect
   useEffect(() => {

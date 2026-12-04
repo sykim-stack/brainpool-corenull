@@ -1,20 +1,43 @@
 // app/api/identity/sync/route.js
 // Owner 연결 테이블(corenull_owner_identities) 기반,
-//   google_sub/kakao_sub  ↔  기존 owner_key(UUID)  매핑 API.
-//
+//   google_sub/kakao_sub  <->>  기존 owner_key(UUID)  매핑 API.
+////
 // POST /api/identity/sync
 //   body: { provider: 'google'|'kakao', provider_sub: string, owner_key?: string }
-//   - 기존 매핑 있음      → 기족 owner_key 복원            (is_new_user=false)
-//   - 매핑 없고 owner_key 있음 → google_sub↔owner_key LINK   (is_new_user=false, linked=true)
-//   - 매핑 없고 owner_key 없음 → 새 UUID owner_key 생성       (is_new_user=true)
-//   - google이 다른 owner_key에 이미 연결 → 409 IDENTITY_CONFLICT
-
+//   - 기존 매핑 있음      -> 가족 owner_key 복원            (is_new_user=false)
+//   - 매핑 없고 owner_key 있음 -> google_sub<->owner_key LINK   (is_new_user=false, linked=true)
+//   - 매핑 없고 owner_key 없음 -> 신규 Owner 생성 금지      (에러 반환)
+//   - google이 다른 owner_key에 이미 연결 -> 409 IDENTITY_CONFLICT
+//
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { createClient } from '@supabase/supabase-js'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(request) {
   const traceId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+  // --- 인증 경로 보강: caller의 Supabase Access Token 검증 ---
+  const authHeader = request.headers.get('authorization')
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return Response.json({ _error: 'authorization_required', traceId }, { status: 401 })
+  }
+  const callerToken = authHeader.slice(7)
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseAnonKey = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return Response.json({ _error: 'supabase_config_missing', traceId }, { status: 500 })
+  }
+
+  const callerSupabase = createClient(supabaseUrl, supabaseAnonKey, {
+    headers: { Authorization: `Bearer ${callerToken}` },
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { data: { user: callerUser }, error: callerAuthError } = await callerSupabase.auth.getUser()
+  if (callerAuthError || !callerUser) {
+    return Response.json({ _error: 'invalid_caller_token', traceId }, { status: 401 })
+  }
 
   let body
   try {
@@ -61,22 +84,26 @@ export async function POST(request) {
       )
     }
 
-    // 2) 신규 매핑
-    const owner_key = currentOwnerKey || (typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `o_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`)
-
-    const { error: insertError } = await supabase
-      .from('corenull_owner_identities')
-      .insert({ provider, provider_sub, owner_key })
-
-    if (insertError) {
-      return Response.json({ _error: insertError.message, traceId }, { status: 500 })
+    // 기존 Owner_key가 제공되면 google_sub => currentOwner_key 로 링크 (is_new_user: false)
+    // - 기존 Owner_key가 없고 기존 매핑도 없으면 신규 Owner 생성 금지 -> 에러 반환
+    if (currentOwnerKey) {
+      const owner_key = currentOwnerKey
+      const { error: insertError } = await supabase
+        .from('corenull_owner_identities')
+        .insert({ provider, provider_sub, owner_key })
+      if (insertError) {
+        return Response.json({ _error: insertError.message, traceId }, { status: 500 })
+      }
+      return Response.json(
+        { data: { owner_key, linked: true, is_new_user: false }, traceId },
+        { status: 200 }
+      )
     }
 
+    // 기존 매핑도 없고 기존 Owner_key도 없으면 신규 Owner 생성 금지
     return Response.json(
-      { data: { owner_key, linked: true, is_new_user: !currentOwnerKey }, traceId },
-      { status: 200 }
+      { _error: 'no_existing_owner', detail: 'Google account cannot create a new owner. Please create an owner first via the onboarding flow.', traceId },
+      { status: 400 }
     )
   } catch (e) {
     return Response.json({ _error: e.message, traceId }, { status: 500 })

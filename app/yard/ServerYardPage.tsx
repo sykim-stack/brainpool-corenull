@@ -3,9 +3,10 @@ import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supa
 import { getSupabase, getSupabaseAdmin } from '@/lib/supabase'
 import { buildAllViewHints } from '@/lib/viewHints'
 import { fetchCoreHubOpportunities } from '@/lib/corehubAuthBridge'
+import { loadHouseRoomSlotsOptimized } from '../api/corenull/context/full/loadHouseRoomSlotsOptimized'
 import YardClient from './YardClient'
-import { notFound } from 'next/navigation';
-import { unstable_cache } from 'next/cache';
+import { notFound } from 'next/navigation'
+import { unstable_cache } from 'next/cache'
 
 interface FullContext {
   traceId: string
@@ -289,21 +290,44 @@ async function buildAlleyNeighborsOptimized(supabase: any, currentHouseId: strin
       rooms: acceptedSlots[idx],
     })
   })
-    if (accepted.length < ALLEY_NEIGHBOR_THRESHOLD && alley.length < ALLEY_MAX_SLOTS) {      const need = ALLEY_MAX_SLOTS - alley.length;      const { data: discoverHouses } = await supabase        .from('corenull_houses')        .select('id, title, primary_language, avatar_url, yard_image_url')        .neq('id', currentHouseId)        .order('created_at', { ascending: false })        .limit(40);      const excludedIds = new Set(haveIds);      const { data: rels } = await supabase        .from('corenull_neighbors')        .select('house_a_id, house_b_id')        .or(`house_a_id.eq.${currentHouseId},house_b_id.eq.${currentHouseId}`);    for (const r of rels || [] ) {      excludedIds.add(r.house_a_id);      excludedIds.add(r.house_b_id);    }      const candidateHouses = (discoverHouses || []).filter((h: { id: string; primary_language?: string; avatar_url?: string; yard_image_url?: string; title?: string }) =>        h?.id && !excludedIds.has(h.id));      const candidateHousesSlice = candidateHouses.slice(0, need);      const discoverSlots = await Promise.all(        candidateHousesSlice.map((h: { id: string }) => loadHouseRoomSlotsOptimized(supabase, h.id))      );      candidateHousesSlice.forEach((h: { id: string; title?: string; primary_language?: string; avatar_url?: string; yard_image_url?: string }, idx: number) => {        alley.push({          neighborId: `discover:${h.id}`,          houseId: h.id,          title: h.title || '집',          langFlag: LANG_FLAG[h.primary_language as keyof typeof LANG_FLAG] || '🏡',          avatarUrl: h.avatar_url || null,          coverUrl: h.yard_image_url || null,          rooms: discoverSlots[idx],          requestPending: pendingTargetIds.has(h.id),        });      });    };  }  return alley;}  // 2. 이웃 부족 시 발견 집 채움
-    if (accepted.length < ALLEY_NEIGHBOR_THRESHOLD && alley.length < ALLEY_MAX_SLOTS) {      const need = ALLEY_MAX_SLOTS - alley.length      const { data: discoverHouses } = await supabase        .from('corenull_houses')        .select('id, title, primary_language, avatar_url, yard_image_url')        .neq('id', currentHouseId)        .order('created_at', { ascending: false })        .limit(40)      const excludedIds = new Set(haveIds)      const { data: rels } = await supabase        .from('corenull_neighbors')        .select('house_a_id, house_b_id')        .or(`house_a_id.eq.${currentHouseId},house_b_id.eq.${currentHouseId}`)      for (const r of rels || []) {        excludedIds.add(r.house_a_id)        excludedIds.add(r.house_b_id)      }      const candidateHouses = (discoverHouses || [])        .filter((h: { id: string; primary_language?: string; avatar_url?: string; yard_image_url?: string; title?: string }) =>           h?.id && !excludedIds.has(h.id))        .slice(0, need)      const discoverSlots = await Promise.all(        candidateHouses.map((h: { id: string }) => loadHouseRoomSlotsOptimized(supabase, h.id))      )      candidateHouses.forEach((h: { id: string; title?: string; primary_language?: string; avatar_url?: string; yard_image_url?: string }, idx: number) => {        alley.push({          neighborId: `discover:${h.id}` ,          houseId: h.id ,          title: h.title || '집' ,          langFlag: LANG_FLAG[h.primary_language as keyof typeof LANG_FLAG] || '🏡' ,          avatarUrl: h.avatar_url || null ,          coverUrl: h.yard_image_url || null ,          rooms: discoverSlots[idx] ,          requestPending: pendingTargetIds.has(h.id) ,        })      });    });  }  return alley}    .from('corenull_rooms')
-
-  return rooms.map((rm: any) => ({
-    roomId: rm.id,
-    roomName: rm.room_name,
-    latestPost: latestByRoom[rm.id] ? {
-      id: latestByRoom[rm.id].id,
-      content: latestByRoom[rm.id].content,
-      media: latestByRoom[rm.id].meta?.media,
-      created_at: latestByRoom[rm.id].created_at,
-      comment_count: latestByRoom[rm.id].meta?.comment_count ?? 0,
-      room_id: rm.id,
-    } : null,
-  }))
+      // 1. if 블록 시작
+    if (accepted.length < ALLEY_NEIGHBOR_THRESHOLD && alley.length < ALLEY_MAX_SLOTS) {
+        const need = ALLEY_MAX_SLOTS - alley.length;
+        const { data: discoverHouses } = await supabase
+            .from('corenull_houses')
+            .select('id, title, primary_language, avatar_url, yard_image_url')
+            .neq('id', currentHouseId)
+            .order('created_at', { ascending: false })
+            .limit(40);
+        const excludedIds = new Set(haveIds);
+        const { data: rels } = await supabase
+            .from('corenull_neighbors')
+            .select('house_a_id, house_b_id')
+            .or(`house_a_id.eq.${currentHouseId},house_b_id.eq.${currentHouseId}`);
+        for (const r of rels || [] ) {
+            excludedIds.add(r.house_a_id);
+            excludedIds.add(r.house_b_id);
+        }
+        const candidateHouses = (discoverHouses || []).filter((h: { id: string; primary_language?: string; avatar_url?: string; yard_image_url?: string; title?: string }) =>
+            h?.id && !excludedIds.has(h.id));
+        const candidateHousesSlice = candidateHouses.slice(0, need);
+        const discoverSlots = await Promise.all(
+            candidateHouses.map((h: { id: string }) => loadHouseRoomSlotsOptimized(supabase, h.id))
+        );
+        candidateHousesSlice.forEach((h: { id: string; title?: string; primary_language?: string; avatar_url?: string; yard_image_url?: string }, idx: number) => {
+            alley.push({
+                neighborId: `discover:${h.id}`,
+                houseId: h.id,
+                title: h.title || '집',
+                langFlag: LANG_FLAG[h.primary_language as keyof typeof LANG_FLAG] || '🏡',
+                avatarUrl: h.avatar_url || null,
+                coverUrl: h.yard_image_url || null,
+                rooms: discoverSlots[idx],
+                requestPending: pendingTargetIds.has(h.id),
+            });
+        });
+    }   // ← 이 부분에서 `}` 로 `if` 블록이 닫힘
+  return alley;
 }
 
 export default async function ServerYardPage() {
