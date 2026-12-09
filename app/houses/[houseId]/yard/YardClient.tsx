@@ -101,21 +101,37 @@ type RelationState =
   | { kind: 'pending_outgoing'; neighborId: string }
   | { kind: 'pending_incoming'; neighborId: string }
 
-export default function YardClient() {
+export default function YardClient({
+  initialData,
+}: {
+  initialData: {
+    ownerKey: string
+    house: any | null
+    rooms: any[]
+    publicPosts: any[]
+    relations: any[]
+    alleyNeighbors: any[]
+    neighborCount: number
+    bookmarks: any[]
+    myHouseId: string | null
+    relation: any
+    isOwner: boolean
+  } | null
+}) {
   const { houseId } = useParams<{ houseId: string }>()
   const router = useRouter()
 
-  const [house, setHouse] = useState<any>(null)
-  const [rooms, setRooms] = useState<any[]>([])
-  const [publicPosts, setPublicPosts] = useState<PostBlockData[]>([])
-  const [loading, setLoading] = useState(true)
-  const [ownerKey, setOwnerKey] = useState('')
-  const [myHouseId, setMyHouseId] = useState<string | null>(null)
-  const [relation, setRelation] = useState<RelationState>({ kind: 'none' })
-  const [relations, setRelations] = useState<YardRelationRow[]>([])
-  const [alleyNeighbors, setAlleyNeighbors] = useState<NeighborChip[]>([])
-  const [neighborCount, setNeighborCount] = useState(0)
-  const [bookmarks, setBookmarks] = useState<any[]>([])
+  const [house, setHouse] = useState<any>(initialData?.house || null)
+  const [rooms, setRooms] = useState<any[]>(initialData?.rooms || [])
+  const [publicPosts, setPublicPosts] = useState<PostBlockData[]>(initialData?.publicPosts || [])
+  const [loading, setLoading] = useState(!initialData)
+  const [ownerKey, setOwnerKey] = useState(initialData?.ownerKey || '')
+  const [myHouseId, setMyHouseId] = useState<string | null>(initialData?.myHouseId || null)
+  const [relation, setRelation] = useState<RelationState>(initialData?.relation || { kind: 'none' })
+  const [relations, setRelations] = useState<YardRelationRow[]>(initialData?.relations || [])
+  const [alleyNeighbors, setAlleyNeighbors] = useState<NeighborChip[]>(initialData?.alleyNeighbors || [])
+  const [neighborCount, setNeighborCount] = useState(initialData?.neighborCount || 0)
+  const [bookmarks, setBookmarks] = useState<any[]>(initialData?.bookmarks || [])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
   const [discoveries, setDiscoveries] = useState<DiscoveryItem[]>([])
   const [showShare, setShowShare] = useState(false)
@@ -124,10 +140,12 @@ export default function YardClient() {
   const [relationActing, setRelationActing] = useState(false)
   const [applyLoadingHouseId, setApplyLoadingHouseId] = useState<string | null>(null)
 
-  const isOwner = relation.kind === 'self'
+  const isOwner = initialData?.isOwner ?? (relation.kind === 'self')
   const isVisitor = !isOwner
 
+  // 서버 데이터가 없을 때만 클라이언트 폴백 fetch 실행
   useEffect(() => {
+    if (initialData) return
     const key = getOwnerKey()
     setOwnerKey(key || '')
 
@@ -273,7 +291,7 @@ export default function YardClient() {
 
       setLoading(false)
     })
-  }, [houseId])
+  }, [houseId, initialData])
 
   useEffect(() => {
     if (!isOwner) return

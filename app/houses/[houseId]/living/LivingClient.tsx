@@ -54,24 +54,40 @@ type BookmarkRow = {
   ended_at: string | null
 }
 
-export default function LivingClient() {
+interface LivingClientProps {
+  initialData: {
+    ownerKey: string
+    house: any | null
+    relation: any
+    corridor: any[]
+    roomViews: any[]
+    roomCount: number
+    bookmarks: any[]
+    canEnterLiving: boolean
+    isOwner: boolean
+  } | null
+}
+
+export default function LivingClient({ initialData }: LivingClientProps) {
   const { houseId } = useParams<{ houseId: string }>()
   const router = useRouter()
 
-  const [ownerKey, setOwnerKey] = useState('')
-  const [house, setHouse] = useState<any>(null)
-  const [relation, setRelation] = useState<RelationState>({ kind: 'none' })
-  const [corridor, setCorridor] = useState<NeighborChip[]>([])
-  const [roomViews, setRoomViews] = useState<PostBlockData[]>([])
-  const [roomCount, setRoomCount] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [bookmarks, setBookmarks] = useState<BookmarkRow[]>([])
+  const [ownerKey, setOwnerKey] = useState(initialData?.ownerKey || '')
+  const [house, setHouse] = useState<any>(initialData?.house || null)
+  const [relation, setRelation] = useState<RelationState>(initialData?.relation || { kind: 'none' })
+  const [corridor, setCorridor] = useState<NeighborChip[]>(initialData?.corridor || [])
+  const [roomViews, setRoomViews] = useState<PostBlockData[]>(initialData?.roomViews || [])
+  const [roomCount, setRoomCount] = useState(initialData?.roomCount || 0)
+  const [loading, setLoading] = useState(!initialData)
+  const [bookmarks, setBookmarks] = useState<BookmarkRow[]>(initialData?.bookmarks || [])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
 
-  const canEnterLiving = relation.kind === 'self' || relation.kind === 'accepted'
-  const isOwner = relation.kind === 'self'
+  const canEnterLiving = initialData?.canEnterLiving ?? (relation.kind === 'self' || relation.kind === 'accepted')
+  const isOwner = initialData?.isOwner ?? (relation.kind === 'self')
 
+  // 서버 데이터가 없을 때 클라이언트 폴백: 기존 fetch 로직 실행
   useEffect(() => {
+    if (initialData) return
     const key = getOwnerKey()
     setOwnerKey(key || '')
     if (!houseId) return
@@ -188,14 +204,14 @@ export default function LivingClient() {
         ])
 
         const views = slots
-          .flatMap((s) => s.posts)
-          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .flatMap((s: any) => s.posts)
+          .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         setRoomViews(views)
       } finally {
         setLoading(false)
       }
     })()
-  }, [houseId])
+  }, [houseId, initialData])
 
   const getInterestState = (postId: string): 'none' | 'active' | 'ended' => {
     const bm = bookmarks.find((b) => b.message_id === postId)

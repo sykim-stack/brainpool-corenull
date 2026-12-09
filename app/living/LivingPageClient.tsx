@@ -1,0 +1,211 @@
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { getOwnerKey, createOwnerKey } from '@/lib/ownerKey'
+import {
+  getPostInterestState,
+  findInterestBookmark,
+  interestPostBody,
+  type BookmarkRow as InterestBookmark,
+} from '@/lib/interest'
+import { pickActiveHouse } from '@/lib/activeHouse'
+import TopBar from '@/components/blocks/TopBar'
+import LivingBlock from '@/components/blocks/LivingBlock'
+import CoreNullLogo from '@/components/corenull/CoreNullLogo'
+import { PostBlockData } from '@/components/blocks/PostBlock'
+import { NeighborChip, NeighborRoomSlot } from '@/components/blocks/NeighborContentBlock'
+import { RingData } from '@/components/blocks/RingBlock'
+import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
+import InlineHeroImageControls from '@/components/corenull/InlineHeroImageControls'
+import { createLivingSampleView } from '@/lib/livingSamples'
+import HouseCreateForm from '@/components/corenull/HouseCreateForm'
+
+type BookmarkRow = InterestBookmark
+
+interface LivingPageClientProps {
+  initialData: {
+    ownerKey: string
+    house: any | null
+    corridor: any[]
+    roomViews: any[]
+    roomCount: number
+    bookmarks: any[]
+  } | null
+}
+
+function buildRingData(roomCount: number): RingData {
+  return {
+    rings: [
+      { index: 0, weight: Math.min(roomCount / 6, 1) },
+      { index: 1, weight: 0.4 },
+      { index: 2, weight: 0.55 },
+    ],
+  }
+}
+
+function formatSince(iso?: string) {
+  if (!iso) return undefined
+  const d = new Date(iso)
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} 부터`
+}
+
+export default function LivingPageClient({ initialData }: LivingPageClientProps) {
+  const router = useRouter()
+
+  const [ownerKey, setOwnerKey] = useState(initialData?.ownerKey || '')
+  const [house, setHouse] = useState<any>(initialData?.house || null)
+  const [corridor, setCorridor] = useState<NeighborChip[]>(initialData?.corridor || [])
+  const [roomViews, setRoomViews] = useState<PostBlockData[]>(initialData?.roomViews || [])
+  const [roomCount, setRoomCount] = useState(initialData?.roomCount || 0)
+  const [loading, setLoading] = useState(!initialData)
+  const [showHouseCreate, setShowHouseCreate] = useState(false)
+
+  const [bookmarks, setBookmarks] = useState<BookmarkRow[]>(initialData?.bookmarks || [])
+  const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
+
+  // 서버 데이터가 없을 때(ownerKey 없음) 클라이언트에서 ownerKey 복구 시도
+  useEffect(() => {
+    if (ownerKey) return
+    const key = getOwnerKey()
+    if (key) {
+      setOwnerKey(key)
+    }
+  }, [ownerKey])
+
+  const getInterestState = (postId: string, roomId?: string): 'none' | 'active' | 'ended' => {
+    return getPostInterestState(bookmarks, postId, roomId)
+  }
+
+  const handleInterestClick = async (postId: string, roomId?: string) => {
+    if (!ownerKey || interestLoadingId) return
+    setInterestLoadingId(postId)
+    const existing = findInterestBookmark(bookmarks, postId, roomId)
+    if (!existing) {
+      const res = await fetch('/api/corenull/bookmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(interestPostBody(ownerKey, postId, roomId)),
+      })
+      const data = await res.json()
+      if (data.data) setBookmarks((prev) => [...prev, data.data])
+      else if (data._error) console.error('[interest]', data._error)
+    } else {
+      const action = existing.ended_at ? 'resume' : 'end'
+      const res = await fetch('/api/corenull/bookmarks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: existing.id, owner_key: ownerKey, action }),
+      })
+      const data = await res.json()
+      if (data.data) {
+        setBookmarks((prev) => prev.map((bm) => (bm.id === existing.id ? data.data : bm)))
+      }
+    }
+    setInterestLoadingId(null)
+  }
+
+  const langFlag = house?.primary_language ? (globalThis as any).LANG_FLAG?.[house.primary_language] || '🌐' : '🌐'
+
+  const LANG_FLAG: Record<string, string> = {
+    ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
+  }
+  const resolvedLangFlag = house?.primary_language ? LANG_FLAG[house.primary_language] || '🌐' : '🌐'
+
+  return (
+    <div>
+      <TopBar
+        logo={<CoreNullLogo size="sm" />}
+        title="거실"
+        actions={
+          house
+            ? [
+                {
+                  key: 'yard',
+                  emoji: '🌿',
+                  label: '마당',
+                  onClick: () => router.push('/yard'),
+                },
+              ]
+            : []
+        }
+      />
+
+      <LivingBlock
+        loading={loading}
+        background={houseHeroBackground(house, 'living')}
+        heroControls={
+          house && ownerKey ? (
+            <InlineHeroImageControls
+              houseId={house.id}
+              ownerKey={ownerKey}
+              view="living"
+              imageUrl={house.living_image_url}
+              position={house.living_image_position}
+              onSaved={(nextHouse) => setHouse(nextHouse)}
+            />
+          ) : undefined
+        }
+        avatarControls={
+          house && ownerKey ? (
+            <InlineHeroImageControls
+              houseId={house.id}
+              ownerKey={ownerKey}
+              view="avatar"
+              imageUrl={house.avatar_url}
+              onSaved={(nextHouse) => setHouse(nextHouse)}
+            />
+          ) : undefined
+        }
+        ring={buildRingData(roomCount)}
+        avatar={
+          houseAvatarUrl(house) ? (
+            <img
+              src={houseAvatarUrl(house)!}
+              alt=""
+              style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}
+            />
+          ) : (
+            <span style={{ fontSize: 28 }}>🏡</span>
+          )
+        }
+        doorplate={{
+          langFlag: resolvedLangFlag,
+          title: house?.title || '',
+          description: house?.description,
+          since: formatSince(house?.created_at),
+          roomCount,
+          cta: house
+            ? {
+                label: '+ 방 만들기',
+                onClick: () => router.push('/write?new_room=1'),
+              }
+            : ownerKey
+              ? { label: '+ 집 만들기', onClick: () => setShowHouseCreate(true) }
+              : undefined,
+        }}
+        corridor={corridor}
+        onCorridorHouseClick={() => {}}
+        roomViews={roomViews}
+        onPostClick={(postId, roomId) =>
+          roomId ? router.push(`/rooms/${roomId}`) : router.push(`/posts/${postId}`)
+        }
+        onCommentClick={(postId) => router.push(`/posts/${postId}`)}
+        showInterest
+        getInterestState={getInterestState}
+        interestLoadingId={interestLoadingId}
+        onInterestClick={handleInterestClick}
+        onInterestGoLibrary={() => router.push('/me/library')}
+        enableInlineComment
+        ownerKey={ownerKey}
+      />
+      {showHouseCreate && ownerKey && (
+        <HouseCreateForm
+          variant="modal"
+          ownerKey={ownerKey}
+          onClose={() => setShowHouseCreate(false)}
+        />
+      )}
+    </div>
+  )
+}
