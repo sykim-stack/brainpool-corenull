@@ -35,10 +35,13 @@ function isYardVisibleRoom(rm: any) {
 }
 
 const COREHUB_URL = 'https://brainpool-corehub.vercel.app/api/corehub/opportunities'
-const ACTION_LABEL: Record<string, string> = {
-  'trigger.hajunai.nudge': '🌱 씨앗이 기다리고 있어요',
-  'trigger.hajunai.celebrate': '🍎 씨앗이 열매가 됐어요',
-  'suggest.corering': '💬 번역 도움이 필요하신가요?',
+// A-5 (2026-11-16): 마당 라벨은 CoreNull이 자기 영역에서 붙인다.
+// CoreHub은 소비자를 지정하지 않으므로(action_type 폐지) 제안 "종류"로 매핑하고,
+// Hub가 쓴 문구(payload.message)에 의존하지 않는다.
+const OPPORTUNITY_LABEL: Record<string, string> = {
+  'nudge.seed.owner': '🌱 씨앗이 기다리고 있어요',
+  'celebrate.achievement': '🍎 씨앗이 열매가 됐어요',
+  'suggest.translation.help': '💬 번역 도움이 필요하신가요?',
 }
 
 function buildRingData(roomCount: number, neighborCount: number): RingData {
@@ -98,21 +101,37 @@ type RelationState =
   | { kind: 'pending_outgoing'; neighborId: string }
   | { kind: 'pending_incoming'; neighborId: string }
 
-export default function YardClient() {
+export default function YardClient({
+  initialData,
+}: {
+  initialData: {
+    ownerKey: string
+    house: any | null
+    rooms: any[]
+    publicPosts: any[]
+    relations: any[]
+    alleyNeighbors: any[]
+    neighborCount: number
+    bookmarks: any[]
+    myHouseId: string | null
+    relation: any
+    isOwner: boolean
+  } | null
+}) {
   const { houseId } = useParams<{ houseId: string }>()
   const router = useRouter()
 
-  const [house, setHouse] = useState<any>(null)
-  const [rooms, setRooms] = useState<any[]>([])
-  const [publicPosts, setPublicPosts] = useState<PostBlockData[]>([])
-  const [loading, setLoading] = useState(true)
-  const [ownerKey, setOwnerKey] = useState('')
-  const [myHouseId, setMyHouseId] = useState<string | null>(null)
-  const [relation, setRelation] = useState<RelationState>({ kind: 'none' })
-  const [relations, setRelations] = useState<YardRelationRow[]>([])
-  const [alleyNeighbors, setAlleyNeighbors] = useState<NeighborChip[]>([])
-  const [neighborCount, setNeighborCount] = useState(0)
-  const [bookmarks, setBookmarks] = useState<any[]>([])
+  const [house, setHouse] = useState<any>(initialData?.house || null)
+  const [rooms, setRooms] = useState<any[]>(initialData?.rooms || [])
+  const [publicPosts, setPublicPosts] = useState<PostBlockData[]>(initialData?.publicPosts || [])
+  const [loading, setLoading] = useState(!initialData)
+  const [ownerKey, setOwnerKey] = useState(initialData?.ownerKey || '')
+  const [myHouseId, setMyHouseId] = useState<string | null>(initialData?.myHouseId || null)
+  const [relation, setRelation] = useState<RelationState>(initialData?.relation || { kind: 'none' })
+  const [relations, setRelations] = useState<YardRelationRow[]>(initialData?.relations || [])
+  const [alleyNeighbors, setAlleyNeighbors] = useState<NeighborChip[]>(initialData?.alleyNeighbors || [])
+  const [neighborCount, setNeighborCount] = useState(initialData?.neighborCount || 0)
+  const [bookmarks, setBookmarks] = useState<any[]>(initialData?.bookmarks || [])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
   const [discoveries, setDiscoveries] = useState<DiscoveryItem[]>([])
   const [showShare, setShowShare] = useState(false)
@@ -121,10 +140,12 @@ export default function YardClient() {
   const [relationActing, setRelationActing] = useState(false)
   const [applyLoadingHouseId, setApplyLoadingHouseId] = useState<string | null>(null)
 
-  const isOwner = relation.kind === 'self'
+  const isOwner = initialData?.isOwner ?? (relation.kind === 'self')
   const isVisitor = !isOwner
 
+  // 서버 데이터가 없을 때만 클라이언트 폴백 fetch 실행
   useEffect(() => {
+    if (initialData) return
     const key = getOwnerKey()
     setOwnerKey(key || '')
 
@@ -270,7 +291,7 @@ export default function YardClient() {
 
       setLoading(false)
     })
-  }, [houseId])
+  }, [houseId, initialData])
 
   useEffect(() => {
     if (!isOwner) return
@@ -282,10 +303,7 @@ export default function YardClient() {
         const items = Array.isArray(d.data) ? d.data : []
         const mapped: DiscoveryItem[] = items.slice(0, 3).map((item: any) => ({
           id: item.id,
-          label:
-            ACTION_LABEL[item.action_type] ||
-            item.payload?.message ||
-            '발견',
+          label: OPPORTUNITY_LABEL[item.opportunity_type] || '발견',
         }))
         setDiscoveries(mapped)
       })

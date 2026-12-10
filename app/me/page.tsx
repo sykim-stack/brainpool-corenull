@@ -56,8 +56,8 @@ export default function MePage() {
 
   function handleGoogleConnect(ownerKey: string) {
     persistOwnerKey(ownerKey)
-    setSyncMsg('✅ Google 계정이 연결되었습니다.')
-  }
+    setSyncMsg('✅ 기존 집 복구 완료. Google 계정으로 기존 주인을 찾았습니다.')
+}
 
   const handleGenerateCode = async () => {
     if (!ownerKey) return
