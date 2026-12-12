@@ -104,6 +104,9 @@ async function processRow(supabase, row) {
       headers: {
         'Content-Type': 'application/json',
         'Idempotency-Key': row.idempotency_key || row.id,
+        ...(process.env.COREHUB_FACTS_SECRET
+          ? { 'x-corehub-secret': process.env.COREHUB_FACTS_SECRET }
+          : {}),
       },
       body: JSON.stringify(factBody),
       signal: AbortSignal.timeout(15000),
