@@ -85,7 +85,7 @@ async function processRow(supabase, row) {
 
   if (!row.owner_key) {
     const { data, error } = await markRow(supabase, row.id, {
-      status: 'failed',
+      status: 'dead',
       attempts,
       last_error: 'owner_key_missing',
     })
@@ -136,7 +136,7 @@ async function processRow(supabase, row) {
 
     if (permanent || attempts >= MAX_ATTEMPTS) {
       const { data, error } = await markRow(supabase, row.id, {
-        status: 'failed',
+        status: 'dead',
         attempts,
         last_error: `http_${httpStatus}:${responseText.slice(0, 200)}`,
       })
@@ -169,7 +169,7 @@ async function processRow(supabase, row) {
     const msg = e?.message || String(e)
     if (attempts >= MAX_ATTEMPTS) {
       const { data, error } = await markRow(supabase, row.id, {
-        status: 'failed',
+        status: 'dead',
         attempts,
         last_error: msg.slice(0, 300),
       })
