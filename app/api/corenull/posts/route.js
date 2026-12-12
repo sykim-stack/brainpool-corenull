@@ -171,6 +171,33 @@ const handlePost = async (req, traceId) => {
     }
     const { data, error } = await supabase.from('messages').insert(insertPayload).select().single()
     if (error) return Response.json({ _error: error.message, traceId }, { status: 500 })
+
+    // 댓글도 관계(parent_id) 보존을 위해 outbox에 적재한다.
+    // house_id는 room 조회로 채우고, 실패하면 null로 둔다.
+    // 적재 실패가 댓글 응답을 막지 않는다(fail-soft).
+    // 참고: 댓글 경로는 canWriteRoom 권한 검사를 하지 않는다(기존 동작 유지).
+    try {
+      const { data: room } = await supabase
+        .from('corenull_rooms')
+        .select('house_id')
+        .eq('id', room_id)
+        .single()
+      await enqueueMessageOutbox(supabase, {
+        messageId: data.id,
+        ownerKey: owner_key,
+        factType: 'space.comment.created',
+        roomId: room_id,
+        houseId: room?.house_id || null,
+        messageType,
+        content: data.content,
+        meta: data.meta,
+        relations: data.relations,
+        language: data.language || null,
+        traceId,
+      })
+    } catch (e) {
+      console.error('[outbox] comment enqueue failed', e?.message || e, { traceId })
+    }
     return Response.json({ data, traceId })
   }
 
@@ -270,7 +297,7 @@ const handlePost = async (req, traceId) => {
       console.error('[A-1] CoreRing translation failed:', e)
     }
   }
-  // Stage A: 상위 글 outbox (comment 제외). CoreHub 전송은 worker.
+  // Stage A: 상위 글 outbox. 댓글은 위 comment 분기에서 별도 적재. CoreHub 전송은 worker.
   if (messageType === 'post' || messageType === 'fruit') {
     await enqueueMessageOutbox(supabase, {
       messageId: data.id,
