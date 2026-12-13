@@ -13,6 +13,14 @@ const DEVICE_ID_KEY = 'corenull_device_id'
 
 let _cached: string = ''
 
+// 서버 컴포넌트(거실 등)는 localStorage를 볼 수 없어 쿠키로도 동기화한다.
+// 클라이언트에서 심는 쿠키라 httpOnly는 불가하다. owner_key 자체가
+// 기존에도 localStorage에 평문으로 있던 값이라 노출 수준은 동일하다.
+function syncOwnerCookie(ownerKey: string): void {
+  if (typeof document === 'undefined' || !ownerKey) return
+  document.cookie = `${OWNER_KEY}=${encodeURIComponent(ownerKey)}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`
+}
+
 /**
  * 저장된 Owner ID를 반환한다. 없으면 ''.
  * 새 UUID를 만들지 않는다.
@@ -24,6 +32,7 @@ export function getOwnerKey(): string {
   const existing = localStorage.getItem(OWNER_KEY)
   if (existing) {
     _cached = existing
+    syncOwnerCookie(existing)
     return _cached
   }
 
@@ -33,6 +42,7 @@ export function getOwnerKey(): string {
   if (legacyDevice) {
     localStorage.setItem(OWNER_KEY, legacyDevice)
     _cached = legacyDevice
+    syncOwnerCookie(legacyDevice)
     return _cached
   }
 
@@ -47,6 +57,7 @@ export function setOwnerKey(ownerKey: string): void {
   if (!ownerKey) return
   localStorage.setItem(OWNER_KEY, ownerKey)
   _cached = ownerKey
+  syncOwnerCookie(ownerKey)
 }
 
 /**
@@ -56,6 +67,7 @@ export function clearOwnerKey(): void {
   if (typeof window === 'undefined') return
   localStorage.removeItem(OWNER_KEY)
   _cached = ''
+  document.cookie = `${OWNER_KEY}=; path=/; max-age=0; SameSite=Lax`
 }
 
 /**

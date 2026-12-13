@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOwnerKey, createOwnerKey } from '@/lib/ownerKey'
 import {
@@ -64,14 +64,31 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
   const [bookmarks, setBookmarks] = useState<BookmarkRow[]>(initialData?.bookmarks || [])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
 
-  // 서버 데이터가 없을 때(ownerKey 없음) 클라이언트에서 ownerKey 복구 시도
+  // 서버 데이터가 없을 때(쿠키 없음) localStorage에서 ownerKey를 복구하고
+  // 쿠키를 심은 뒤 서버 데이터를 다시 받는다. 실패해도 무한 로딩은 끝낸다.
+  const refreshedRef = useRef(false)
   useEffect(() => {
-    if (ownerKey) return
+    if (initialData) {
+      setOwnerKey(initialData.ownerKey || '')
+      setHouse(initialData.house || null)
+      setCorridor(initialData.corridor || [])
+      setRoomViews(initialData.roomViews || [])
+      setRoomCount(initialData.roomCount || 0)
+      setBookmarks(initialData.bookmarks || [])
+      setLoading(false)
+      return
+    }
     const key = getOwnerKey()
     if (key) {
       setOwnerKey(key)
+      if (!refreshedRef.current) {
+        refreshedRef.current = true
+        router.refresh()
+        return
+      }
     }
-  }, [ownerKey])
+    setLoading(false)
+  }, [initialData, router])
 
   const getInterestState = (postId: string, roomId?: string): 'none' | 'active' | 'ended' => {
     return getPostInterestState(bookmarks, postId, roomId)
