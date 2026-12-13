@@ -61,7 +61,8 @@ export default async function HouseLivingPage({
 
   // service role 조회(RLS 우회). 입장 권한은 아래 canEnterLiving 검사가
   // 기존 그대로 판단하므로, 조회 클라이언트 교체가 권한을 넓히지 않는다.
-  const supabase = getSupabase()
+  // 기존 거실 코드는 any 기반이라 타입 없는 클라이언트로 취급한다 (마당도 any[] 사용)
+  const supabase: any = getSupabase()
   if (!supabase) {
     console.error('[house-living] supabase service client unavailable')
     return <LivingClient initialData={null} />

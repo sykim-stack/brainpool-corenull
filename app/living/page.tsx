@@ -51,7 +51,8 @@ export default async function LivingPage() {
 
   // 마당과 동일하게 service role 클라이언트로 조회한다.
   // anon 클라이언트는 RLS에 걸려 에러 없이 0행이 돌아올 수 있다.
-  const supabase = getSupabase()
+  // 기존 거실 코드는 any 기반이라 타입 없는 클라이언트로 취급한다 (마당도 any[] 사용)
+  const supabase: any = getSupabase()
   if (!supabase) {
     console.error('[living] supabase service client unavailable')
     return <LivingPageClient initialData={null} />
