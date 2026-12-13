@@ -20,6 +20,44 @@ function coreHubBaseUrl() {
     .replace(/\/api\/auth\/handoffs$/, '')
 }
 
+// HajunAI는 아직 일반 공개 대상이 아니다. env HAJUNAI_OWNER_KEYS(쉼표 구분
+// owner_key 허용 목록)에 있는 소유자에게만 발급을 허용한다. 미설정이면
+// 누구에게도 발급하지 않는다(fail-closed).
+function hajunaiAllowlist() {
+  return (process.env.HAJUNAI_OWNER_KEYS || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean)
+}
+
+function ownerKeyFromRequest(request) {
+  const header = (request.headers.get('x-owner-key') || '').trim()
+  if (header) return header
+  const cookie = (request.headers.get('cookie') || '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith('corenull_owner_key='))
+  if (!cookie) return ''
+  try {
+    return decodeURIComponent(cookie.slice('corenull_owner_key='.length))
+  } catch {
+    return ''
+  }
+}
+
+function hajunaiVisible(request) {
+  const ownerKey = ownerKeyFromRequest(request)
+  return ownerKey !== '' && hajunaiAllowlist().includes(ownerKey)
+}
+
+// 버튼 표시 판정용. HajunAI 허용 여부만 알려준다.
+export async function GET(request) {
+  return Response.json(
+    { data: { hajunaiVisible: hajunaiVisible(request) } },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
+}
+
 function tokenFromRequest(request) {
   const authorization = request.headers.get('authorization') || ''
   const match = authorization.match(/^Bearer\s+(\S+)$/i)
@@ -43,6 +81,10 @@ export async function POST(request, { params }) {
   const audience = TARGET_AUDIENCE[target]
   if (!audience) {
     return Response.json({ _error: 'unknown_target', traceId }, { status: 400 })
+  }
+
+  if (target === 'hajunai' && !hajunaiVisible(request)) {
+    return Response.json({ _error: 'target_not_available', traceId }, { status: 403 })
   }
 
   const token = tokenFromRequest(request)

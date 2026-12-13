@@ -199,7 +199,7 @@ export default function MePage() {
         <div style={styles.menuSection}>
           <div style={styles.syncHeader}>
             <span style={styles.syncTitle}>🔗 다른 앱으로 연결</span>
-            <span style={styles.syncDesc}>같은 Owner로 CoreRing·HajunAI 열기</span>
+            <span style={styles.syncDesc}>같은 Owner로 다른 앱 열기</span>
           </div>
           <AppHandoffButtons />
         </div>
