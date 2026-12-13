@@ -17,6 +17,7 @@ import { PostBlockData } from '@/components/blocks/PostBlock'
 import { RingData } from '@/components/blocks/RingBlock'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import { createYardSampleView } from '@/lib/livingSamples'
+import { setActiveHouseId } from '@/lib/activeHouse'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -399,10 +400,9 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
   }, [ownerKey, ownerReady, reload, isServerComponent])
 
   const handleSwitchHouse = (id: string) => {
+    // 선택을 localStorage + 쿠키에 저장해 새로고침·재방문·거실에서도 유지한다
+    setActiveHouseId(id)
     if (isServerComponent) {
-      // 서버 컴포넌트면 페이지 새로고침으로 집 전환
-      router.refresh()
-      // 또는 URL 기반으로 처리 필요
       window.location.href = `/yard?house=${id}`
     } else {
       reload(ownerKey, id)
