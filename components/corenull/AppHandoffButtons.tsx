@@ -5,7 +5,8 @@
 // CoreHub에서 ticket을 발급받고, ticket을 URL hash에 실어 상대 앱
 // /auth/handoff로 이동한다. audience는 서버에서 대상별로 고정된다.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { getOwnerKey } from '@/lib/ownerKey'
 
 type Target = 'corering' | 'hajunai'
 
@@ -27,6 +28,29 @@ const TARGETS: { target: Target; label: string; icon: string; baseUrl: string }[
 export default function AppHandoffButtons() {
   const [busy, setBusy] = useState<Target | null>(null)
   const [error, setError] = useState('')
+  // HajunAI는 일반 공개 전이라 서버 허용 목록에 있는 소유자에게만 보인다.
+  const [hajunaiVisible, setHajunaiVisible] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/auth/handoffs/hajunai', {
+      cache: 'no-store',
+      credentials: 'include',
+      headers: { 'x-owner-key': getOwnerKey() },
+    })
+      .then((res) => res.json().catch(() => null))
+      .then((result) => {
+        if (!cancelled) setHajunaiVisible(result?.data?.hajunaiVisible === true)
+      })
+      .catch(() => {
+        if (!cancelled) setHajunaiVisible(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const targets = TARGETS.filter((t) => t.target !== 'hajunai' || hajunaiVisible)
 
   const openApp = async (target: Target, baseUrl: string, label: string) => {
     if (busy) return
@@ -37,6 +61,7 @@ export default function AppHandoffButtons() {
         method: 'POST',
         cache: 'no-store',
         credentials: 'include',
+        headers: { 'x-owner-key': getOwnerKey() },
       })
       const result = await response.json().catch(() => null)
       const ticket = result?.data?.ticket
@@ -44,7 +69,7 @@ export default function AppHandoffButtons() {
       if (!response.ok || typeof ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
         throw new Error(
           (result?._error === 'auth_required' || result?._error === 'invalid_bearer')
-            ? '공유 인증 세션이 없어요. CoreRing이나 HajunAI에서 로그인한 뒤 CoreNull로 한 번 연결해 주세요.'
+            ? '공유 인증 세션이 없어요. 다른 앱에서 로그인한 뒤 CoreNull로 한 번 연결해 주세요.'
             : '인증 전달에 실패했어요. 잠시 후 다시 시도해 주세요.',
         )
       }
@@ -64,7 +89,7 @@ export default function AppHandoffButtons() {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, padding: '0 16px 12px' }}>
-        {TARGETS.map(({ target, label, icon, baseUrl }) => (
+        {targets.map(({ target, label, icon, baseUrl }) => (
           <button
             key={target}
             type="button"
