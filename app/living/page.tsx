@@ -28,6 +28,7 @@ type LivingInitialData = {
 export default async function LivingPage() {
   const cookieStore = await cookies()
   const cookieOwnerKey = cookieStore.get('corenull_owner_key')?.value || ''
+  const cookieActiveHouseId = cookieStore.get('corenull_active_house_id')?.value || ''
 
   // 마당(ServerYardPage)과 동일하게 로그인 세션 → owner_key 집합을 해석하고,
   // 쿠키 값을 집합에 합친다. 쿠키 단일 값만 보면 매핑 쪽 owner_key로 만든
@@ -76,7 +77,9 @@ export default async function LivingPage() {
 
   const houses = housesRes.data || []
   const bookmarks = bookmarksRes.data || []
-  const house = houses[0] || null
+  // 마당에서 선택한 집(corenull_active_house_id 쿠키)을 거실에서도 같은 기준으로 본다.
+  // houses(내 집 목록) 안에서만 찾으므로 남의 집 ID로는 열리지 않는다.
+  const house = houses.find((h: any) => h.id === cookieActiveHouseId) || houses[0] || null
 
   if (!house) {
     return (

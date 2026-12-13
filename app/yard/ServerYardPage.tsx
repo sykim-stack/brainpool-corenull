@@ -37,7 +37,7 @@ interface FullContext {
   }
 }
 
-async function getFullContext(): Promise<FullContext | null> {
+async function getFullContext(preferredHouseId?: string): Promise<FullContext | null> {
   const headersList = await headers()
   const cookieHeader = headersList.get('cookie') || ''
   console.log('[getFullContext] cookieHeader:', cookieHeader.substring(0, 50))
@@ -85,7 +85,18 @@ async function getFullContext(): Promise<FullContext | null> {
     ])
 
     const myHouses = housesRes.data || []
-    const activeHouse = myHouses.find(h => h.created_at) || myHouses[0] || null
+    // 집 전환 선택 반영: ?house= 파라미터 → corenull_active_house_id 쿠키 → 최신 집.
+    // myHouses(내 집 목록) 안에서만 찾으므로 남의 집 ID로는 열리지 않는다.
+    const cookieActiveHouseId = cookieHeader.match(/corenull_active_house_id=([^;]+)/)?.[1]
+    const decodedCookieHouseId = cookieActiveHouseId
+      ? (() => { try { return decodeURIComponent(cookieActiveHouseId) } catch { return cookieActiveHouseId } })()
+      : undefined
+    const activeHouse =
+      myHouses.find(h => h.id === preferredHouseId) ||
+      myHouses.find(h => h.id === decodedCookieHouseId) ||
+      myHouses.find(h => h.created_at) ||
+      myHouses[0] ||
+      null
     const bookmarks = bookmarksRes.data || []
 
     if (!activeHouse) {
@@ -330,8 +341,12 @@ async function buildAlleyNeighborsOptimized(supabase: any, currentHouseId: strin
   return alley;
 }
 
-export default async function ServerYardPage() {
-  const context = await getFullContext()
+export default async function ServerYardPage({
+  preferredHouseId,
+}: {
+  preferredHouseId?: string
+} = {}) {
+  const context = await getFullContext(preferredHouseId)
   console.log('[ServerYardPage] context:', context ? 'loaded' : 'null')
   
   if (!context) {
