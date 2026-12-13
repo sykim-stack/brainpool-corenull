@@ -90,7 +90,10 @@ export default function LivingClient({ initialData }: LivingClientProps) {
     if (initialData) return
     const key = getOwnerKey()
     setOwnerKey(key || '')
-    if (!houseId) return
+    if (!houseId) {
+      setLoading(false)
+      return
+    }
 
     ;(async () => {
       setLoading(true)
@@ -150,7 +153,13 @@ export default function LivingClient({ initialData }: LivingClientProps) {
         const slots = await Promise.all(
           list.map(async (rm: any) => {
             const pd = await fetch(`/api/corenull/posts?room_id=${rm.id}`).then((r) => r.json())
-            const roomPosts = (pd.data || []).filter((p: any) => p.type !== 'comment')
+            const roomPosts = (pd.data || [])
+              .filter((p: any) => p.type !== 'comment')
+              .sort(
+                (a: any, b: any) =>
+                  new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              )
+              .slice(0, 20)
             const latest = roomPosts[0]
             return {
               roomId: rm.id,

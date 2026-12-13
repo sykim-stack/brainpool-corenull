@@ -120,12 +120,13 @@ export default async function HouseLivingPage({
     list.map(async (rm: any) => {
       const pd = await supabase
         .from('messages')
-        .select('*')
+        .select('id, content, meta, created_at, room_id, type')
         .eq('room_id', rm.id)
-        .in('type', ['post', 'comment', 'fruit'])
+        .in('type', ['post', 'fruit'])
         .not('meta', 'cs', '{"deleted":true}')
-        .order('created_at', { ascending: true })
-      const roomPosts = (pd.data || []).filter((p: any) => p.type !== 'comment')
+        .order('created_at', { ascending: false })
+        .limit(20)
+      const roomPosts = pd.data || []
       const latest = roomPosts[0]
       return {
         roomId: rm.id,
@@ -135,7 +136,7 @@ export default async function HouseLivingPage({
           content: post.content,
           media: post.meta?.media,
           created_at: post.created_at,
-          comment_count: post.comment_count ?? 0,
+          comment_count: post.meta?.comment_count ?? 0,
           room_id: rm.id,
           view_meta: {
             house_name: h.title,
@@ -151,7 +152,7 @@ export default async function HouseLivingPage({
               content: latest.content,
               media: latest.meta?.media,
               created_at: latest.created_at,
-              comment_count: latest.comment_count ?? 0,
+              comment_count: latest.meta?.comment_count ?? 0,
               room_id: rm.id,
               view_meta: {
                 house_name: h.title,
