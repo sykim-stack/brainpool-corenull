@@ -11,14 +11,34 @@
 //
 // provider=supabase|auth: CoreHub handoff의 auth_user_id 매핑용 (자동 병합 금지 경로와 별개)
 
+import { timingSafeEqual } from 'node:crypto'
 import { getSupabaseAdmin } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
 
 const ALLOWED_PROVIDERS = new Set(['google', 'kakao', 'supabase', 'auth'])
 
+// 내부 전용 엔드포인트: Google 로그인 라우트의 서버 내부 호출만 허용한다.
+// 무인증 공개 시 임의의 provider_sub를 자기 owner_key에 선점 연결할 수 있어
+// 공유 비밀 헤더(x-identity-sync-secret)를 요구한다. 비밀 미설정 시 fail-closed.
+function hasValidSyncSecret(request) {
+  const secret = process.env.IDENTITY_SYNC_SECRET
+  if (!secret) return false
+  const provided = request.headers.get('x-identity-sync-secret') || ''
+  const a = Buffer.from(provided)
+  const b = Buffer.from(secret)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 export async function POST(request) {
   const traceId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+  if (!process.env.IDENTITY_SYNC_SECRET) {
+    return Response.json({ _error: 'identity_sync_secret_not_configured', traceId }, { status: 503 })
+  }
+  if (!hasValidSyncSecret(request)) {
+    return Response.json({ _error: 'unauthorized', traceId }, { status: 401 })
+  }
 
   let body
   try {
