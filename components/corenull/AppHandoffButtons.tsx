@@ -43,7 +43,7 @@ export default function AppHandoffButtons() {
 
       if (!response.ok || typeof ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
         throw new Error(
-          result?._error === 'auth_required'
+          (result?._error === 'auth_required' || result?._error === 'invalid_bearer')
             ? '공유 인증 세션이 없어요. CoreRing이나 HajunAI에서 로그인한 뒤 CoreNull로 한 번 연결해 주세요.'
             : '인증 전달에 실패했어요. 잠시 후 다시 시도해 주세요.',
         )

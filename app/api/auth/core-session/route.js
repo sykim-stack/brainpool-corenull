@@ -3,7 +3,16 @@ import { resolveCoreNullOwnerByAuthUserId } from '@/lib/identity/resolveCoreNull
 
 export const dynamic = 'force-dynamic'
 
-const COREHUB_API_URL = process.env.COREHUB_API_URL
+function coreHubBaseUrl() {
+  const raw = process.env.COREHUB_API_URL || ''
+  // COREHUB_API_URL에 facts API 경로까지 들어 있어도 베이스 URL로 정규화한다.
+  // (corenull 프로젝트 env는 .../api/corehub/facts 형태라 그대로 붙이면 404)
+  return raw
+    .replace(/\/+$/, '')
+    .replace(/\/api\/corehub\/facts$/, '')
+    .replace(/\/api\/auth\/handoffs$/, '')
+}
+const COREHUB_API_URL = coreHubBaseUrl()
 
 export async function POST(request) {
   const traceId = crypto.randomUUID()
