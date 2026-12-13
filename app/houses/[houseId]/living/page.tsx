@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
-import { createSupabaseServerClient } from '@/lib/supabaseServer'
+import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supabaseServer'
+import { getSupabase } from '@/lib/supabase'
 import LivingClient from './LivingClient'
 
 const LANG_FLAG: Record<string, string> = {
@@ -34,9 +35,21 @@ export default async function HouseLivingPage({
 }) {
   const { houseId } = await params
   const cookieStore = await cookies()
-  const ownerKey = cookieStore.get('corenull_owner_key')?.value || ''
+  const cookieOwnerKey = cookieStore.get('corenull_owner_key')?.value || ''
 
-  if (!ownerKey || !houseId) {
+  // 마당/내 거실과 동일하게 로그인 세션 → owner_key 집합 + 쿠키 합집합
+  const supabaseServer = await createSupabaseServerClient()
+  const { data: { user }, error: authError } = await supabaseServer.auth.getUser()
+
+  let ownerKeys: string[] = []
+  if (!authError && user) {
+    ownerKeys = await resolveOwnerKeysFromUser(user)
+  }
+  if (cookieOwnerKey && !ownerKeys.includes(cookieOwnerKey)) {
+    ownerKeys = [...ownerKeys, cookieOwnerKey]
+  }
+
+  if (!ownerKeys.length || !houseId) {
     return (
       <LivingClient
         initialData={null}
@@ -44,13 +57,25 @@ export default async function HouseLivingPage({
     )
   }
 
-  const supabase = await createSupabaseServerClient()
+  const ownerKey = cookieOwnerKey || ownerKeys[0]
+
+  // service role 조회(RLS 우회). 입장 권한은 아래 canEnterLiving 검사가
+  // 기존 그대로 판단하므로, 조회 클라이언트 교체가 권한을 넓히지 않는다.
+  const supabase = getSupabase()
+  if (!supabase) {
+    console.error('[house-living] supabase service client unavailable')
+    return <LivingClient initialData={null} />
+  }
 
   const [hRes, rRes, bRes] = await Promise.all([
     supabase.from('corenull_houses').select('*').eq('id', houseId).single(),
     supabase.from('corenull_rooms').select('*').eq('house_id', houseId),
-    supabase.from('corenull_bookmarks').select('*').eq('owner_key', ownerKey),
+    supabase.from('corenull_bookmarks').select('*').in('owner_key', ownerKeys),
   ])
+
+  if (hRes.error) console.error('[house-living] house query error:', hRes.error.message)
+  if (rRes.error) console.error('[house-living] rooms query error:', rRes.error.message)
+  if (bRes.error) console.error('[house-living] bookmarks query error:', bRes.error.message)
 
   const h = hRes.data || null
   const roomList = rRes.data || []
@@ -60,9 +85,10 @@ export default async function HouseLivingPage({
   const myHousesRes = await supabase
     .from('corenull_houses')
     .select('*')
-    .eq('owner_key', ownerKey)
+    .in('owner_key', ownerKeys)
+  if (myHousesRes.error) console.error('[house-living] my houses query error:', myHousesRes.error.message)
   const myHouses = myHousesRes.data || []
-  const myHouse = myHouses[0] || null
+  const myHouse = myHouses.find((mh: any) => mh.id === houseId) || myHouses[0] || null
 
   let relation: any = { kind: 'none' }
   let canEnterLiving = false

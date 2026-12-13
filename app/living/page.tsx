@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
-import { createSupabaseServerClient } from '@/lib/supabaseServer'
+import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supabaseServer'
+import { getSupabase } from '@/lib/supabase'
 import LivingPageClient from './LivingPageClient'
 
 const LANG_FLAG: Record<string, string> = {
@@ -26,26 +27,51 @@ type LivingInitialData = {
 
 export default async function LivingPage() {
   const cookieStore = await cookies()
-  const ownerKey = cookieStore.get('corenull_owner_key')?.value || ''
+  const cookieOwnerKey = cookieStore.get('corenull_owner_key')?.value || ''
 
-  if (!ownerKey) {
+  // 마당(ServerYardPage)과 동일하게 로그인 세션 → owner_key 집합을 해석하고,
+  // 쿠키 값을 집합에 합친다. 쿠키 단일 값만 보면 매핑 쪽 owner_key로 만든
+  // 집을 못 찾아 방 0개가 된다.
+  const supabaseServer = await createSupabaseServerClient()
+  const { data: { user }, error: authError } = await supabaseServer.auth.getUser()
+
+  let ownerKeys: string[] = []
+  if (!authError && user) {
+    ownerKeys = await resolveOwnerKeysFromUser(user)
+  }
+  if (cookieOwnerKey && !ownerKeys.includes(cookieOwnerKey)) {
+    ownerKeys = [...ownerKeys, cookieOwnerKey]
+  }
+
+  if (!ownerKeys.length) {
     return <LivingPageClient initialData={null} />
   }
 
-  const supabase = await createSupabaseServerClient()
+  const ownerKey = cookieOwnerKey || ownerKeys[0]
+
+  // 마당과 동일하게 service role 클라이언트로 조회한다.
+  // anon 클라이언트는 RLS에 걸려 에러 없이 0행이 돌아올 수 있다.
+  const supabase = getSupabase()
+  if (!supabase) {
+    console.error('[living] supabase service client unavailable')
+    return <LivingPageClient initialData={null} />
+  }
 
   const [housesRes, bookmarksRes] = await Promise.all([
     supabase
       .from('corenull_houses')
       .select('*')
-      .eq('owner_key', ownerKey)
+      .in('owner_key', ownerKeys)
       .order('created_at', { ascending: false }),
     supabase
       .from('corenull_bookmarks')
       .select('*')
-      .eq('owner_key', ownerKey)
+      .in('owner_key', ownerKeys)
       .order('created_at', { ascending: false }),
   ])
+
+  if (housesRes.error) console.error('[living] houses query error:', housesRes.error.message)
+  if (bookmarksRes.error) console.error('[living] bookmarks query error:', bookmarksRes.error.message)
 
   const houses = housesRes.data || []
   const bookmarks = bookmarksRes.data || []
@@ -70,6 +96,7 @@ export default async function LivingPage() {
     .from('corenull_rooms')
     .select('*')
     .eq('house_id', house.id)
+  if (roomsRes.error) console.error('[living] rooms query error:', roomsRes.error.message)
   const rooms = roomsRes.data || []
   const roomCount = rooms.length
 
