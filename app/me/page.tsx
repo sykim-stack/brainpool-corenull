@@ -6,6 +6,7 @@ import { getOwnerKey, setOwnerKey as persistOwnerKey } from '@/lib/ownerKey'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import OwnerGate from '@/components/corenull/OwnerGate'
+import AppHandoffButtons from '@/components/corenull/AppHandoffButtons'
 import { useGoogleLogin } from '@/hooks/useGoogleLogin'
 import { useInAppBrowser, InAppBrowserNotice } from '@/components/corenull/InAppBrowserGate'
 
@@ -193,6 +194,14 @@ export default function MePage() {
               <div style={styles.syncHint}>Google 연결은 관리자 설정 중입니다.</div>
             )}
           </div>
+        </div>
+
+        <div style={styles.menuSection}>
+          <div style={styles.syncHeader}>
+            <span style={styles.syncTitle}>🔗 다른 앱으로 연결</span>
+            <span style={styles.syncDesc}>같은 Owner로 CoreRing·HajunAI 열기</span>
+          </div>
+          <AppHandoffButtons />
         </div>
       </div>
     </div>
