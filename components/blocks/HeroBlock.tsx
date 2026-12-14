@@ -81,8 +81,8 @@ export default function HeroBlock({
   return (
     <div style={styles.wrapper}>
       {/* 배경 히어로는 커버와 문패를 하나의 연속된 면으로 덮는다.
-          문패 카드는 이 배경 위에 얹혀, 카드 밖에서는 배경이 그대로 보이고
-          카드 안으로는 배경이 살짝만 비친다. */}
+          문패는 사각형 카드가 아니라 이 배경 위에 얹힌 반투명 층이라,
+          배경이 문패 뒤까지 이어져 살며시 비친다. */}
       <div
         aria-hidden
         style={{
@@ -123,28 +123,32 @@ export default function HeroBlock({
         </div>
       </div>
 
-      <div className="bleed-full" style={styles.doorplate}>
-        <div className="cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplateCard}>
-          <div style={styles.doorplateInner}>
-            {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
-            <div style={styles.title}>{doorplate.title}</div>
-            {doorplate.description && <div style={styles.description}>{doorplate.description}</div>}
-            {stats && <div style={styles.stats}>{stats}</div>}
-            {doorplate.cta && (
-              <button
-                type="button"
-                style={{
-                  ...styles.cta,
-                  ...(doorplate.cta.disabled ? { opacity: 0.5, cursor: 'default' } : {}),
-                }}
-                onClick={doorplate.cta.onClick}
-                disabled={doorplate.cta.disabled}
-              >
-                {doorplate.cta.label}
-              </button>
-            )}
-            {doorplateHandles}
-          </div>
+      {/* 문패 반투명 층: 시간대 틴트(globals.css, 알파 0.58~0.80)가
+          문패 영역 전체를 덮고, 약한 블러로 배경 형태가 은은히 비친다. */}
+      <div
+        className="bleed-full cn-doorplate-time"
+        data-time={timeOfDay ?? undefined}
+        style={styles.doorplate}
+      >
+        <div style={styles.doorplateInner}>
+          {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
+          <div style={styles.title}>{doorplate.title}</div>
+          {doorplate.description && <div style={styles.description}>{doorplate.description}</div>}
+          {stats && <div style={styles.stats}>{stats}</div>}
+          {doorplate.cta && (
+            <button
+              type="button"
+              style={{
+                ...styles.cta,
+                ...(doorplate.cta.disabled ? { opacity: 0.5, cursor: 'default' } : {}),
+              }}
+              onClick={doorplate.cta.onClick}
+              disabled={doorplate.cta.disabled}
+            >
+              {doorplate.cta.label}
+            </button>
+          )}
+          {doorplateHandles}
         </div>
       </div>
     </div>
@@ -220,6 +224,8 @@ const styles: Record<string, React.CSSProperties> = {
     transform: 'translateX(-50%)',
     zIndex: 10,
   },
+  /* 문패 층: 나이테 아래쪽과 겹치는 영역부터 시작하되, 글자는
+     나이테 절반 + 여백만큼 내려 나이테 아래에 위치한다. */
   doorplate: {
     position: 'relative',
     isolation: 'isolate',
@@ -227,29 +233,18 @@ const styles: Record<string, React.CSSProperties> = {
     width: '100vw',
     left: '50%',
     marginLeft: '-50vw',
-    /* 카드 상단은 나이테 아래쪽과 겹치고, 카드 안쪽 여백이 글자를 나이테 아래로 내린다. */
-    paddingTop: 58,
-    paddingBottom: 14,
+    paddingTop: RING_SIZE / 2 + 10,
+    paddingBottom: 16,
     textAlign: 'center',
-  },
-  /* 문패 카드: 배경 히어로 위에 얹힌 둥근 사각형.
-     시간대 틴트는 globals.css가 담당하고, 약한 블러로 배경이 살짝만 비친다. */
-  doorplateCard: {
-    position: 'relative',
-    zIndex: 1,
-    width: 'min(680px, calc(100% - 32px))',
-    margin: '0 auto',
-    padding: '42px 24px 16px',
-    borderRadius: 24,
-    border: '1px solid rgba(255,252,245,0.62)',
-    boxShadow: '0 14px 34px rgba(28,18,8,0.18), inset 0 1px 0 rgba(255,255,255,0.65)',
-    backdropFilter: 'blur(8px) saturate(1.05)',
-    WebkitBackdropFilter: 'blur(8px) saturate(1.05)',
+    backdropFilter: 'blur(5px) saturate(1.05)',
+    WebkitBackdropFilter: 'blur(5px) saturate(1.05)',
   },
   doorplateInner: {
     position: 'relative',
     zIndex: 1,
-    width: '100%',
+    width: 'min(680px, calc(100% - 32px))',
+    margin: '0 auto',
+    padding: '0 24px',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
