@@ -92,7 +92,6 @@ export default function HeroBlock({
         }}
       >
         <div style={styles.backgroundShade} />
-        {timeOfDay && <div className="cn-hero-tint" data-time={timeOfDay} />}
         <div
           style={{
             ...styles.backgroundGlow,
@@ -120,7 +119,7 @@ export default function HeroBlock({
         </div>
       </div>
 
-      <div className="bleed-full" style={styles.doorplate}>
+      <div className="bleed-full cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplate}>
         <div style={styles.doorplateInner}>
           {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
           <div style={styles.title}>{doorplate.title}</div>
@@ -210,8 +209,7 @@ const styles: Record<string, React.CSSProperties> = {
     paddingTop: RING_SIZE / 2 + 16,
     paddingBottom: 24,
     textAlign: 'center',
-    /* 히어로와 같은 전체 폭 · 연한 황금 톤 */
-    background: 'linear-gradient(180deg, #FEF9F0 0%, #F8EFD8 55%, #F3E6C8 100%)',
+    /* 배경은 globals.css의 .cn-doorplate-time 시간대 그라데이션이 담당 */
     borderBottom: '1px solid rgba(193,127,60,0.18)',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.55)',
   },
