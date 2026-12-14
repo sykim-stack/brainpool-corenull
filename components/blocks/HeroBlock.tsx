@@ -81,7 +81,8 @@ export default function HeroBlock({
   return (
     <div style={styles.wrapper}>
       {/* 배경 히어로는 커버와 문패를 하나의 연속된 면으로 덮는다.
-          문패는 이 배경 위에 얹힌 반투명 층이라 배경이 살며시 비친다. */}
+          문패 카드는 이 배경 위에 얹혀, 카드 밖에서는 배경이 그대로 보이고
+          카드 안으로는 배경이 살짝만 비친다. */}
       <div
         aria-hidden
         style={{
@@ -123,26 +124,27 @@ export default function HeroBlock({
       </div>
 
       <div className="bleed-full" style={styles.doorplate}>
-        <div aria-hidden className="cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplateTint} />
-        <div style={styles.doorplateInner}>
-          {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
-          <div style={styles.title}>{doorplate.title}</div>
-          {doorplate.description && <div style={styles.description}>{doorplate.description}</div>}
-          {stats && <div style={styles.stats}>{stats}</div>}
-          {doorplate.cta && (
-            <button
-              type="button"
-              style={{
-                ...styles.cta,
-                ...(doorplate.cta.disabled ? { opacity: 0.5, cursor: 'default' } : {}),
-              }}
-              onClick={doorplate.cta.onClick}
-              disabled={doorplate.cta.disabled}
-            >
-              {doorplate.cta.label}
-            </button>
-          )}
-          {doorplateHandles}
+        <div className="cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplateCard}>
+          <div style={styles.doorplateInner}>
+            {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
+            <div style={styles.title}>{doorplate.title}</div>
+            {doorplate.description && <div style={styles.description}>{doorplate.description}</div>}
+            {stats && <div style={styles.stats}>{stats}</div>}
+            {doorplate.cta && (
+              <button
+                type="button"
+                style={{
+                  ...styles.cta,
+                  ...(doorplate.cta.disabled ? { opacity: 0.5, cursor: 'default' } : {}),
+                }}
+                onClick={doorplate.cta.onClick}
+                disabled={doorplate.cta.disabled}
+              >
+                {doorplate.cta.label}
+              </button>
+            )}
+            {doorplateHandles}
+          </div>
         </div>
       </div>
     </div>
@@ -220,36 +222,34 @@ const styles: Record<string, React.CSSProperties> = {
   },
   doorplate: {
     position: 'relative',
-    overflow: 'hidden',
     isolation: 'isolate',
     zIndex: 1,
     width: '100vw',
     left: '50%',
     marginLeft: '-50vw',
-    paddingTop: RING_SIZE / 2 + 10,
-    paddingBottom: 16,
+    /* 카드 상단은 나이테 아래쪽과 겹치고, 카드 안쪽 여백이 글자를 나이테 아래로 내린다. */
+    paddingTop: 58,
+    paddingBottom: 14,
     textAlign: 'center',
-    /* 배경은 globals.css의 .cn-doorplate-time 시간대 그라데이션이 담당 */
-    borderBottom: '1px solid rgba(193,127,60,0.18)',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.55)',
   },
-  /* 문패 틴트: 배경 히어로 위에 얹힌 약간 투명한 층.
-     약한 블러로 배경 형태는 은은히 읽히고, 시간대 색은 globals.css가 담당한다. */
-  doorplateTint: {
-    position: 'absolute',
-    inset: 0,
-    zIndex: 0,
-    pointerEvents: 'none',
-    backdropFilter: 'blur(5px) saturate(1.05)',
-    WebkitBackdropFilter: 'blur(5px) saturate(1.05)',
+  /* 문패 카드: 배경 히어로 위에 얹힌 둥근 사각형.
+     시간대 틴트는 globals.css가 담당하고, 약한 블러로 배경이 살짝만 비친다. */
+  doorplateCard: {
+    position: 'relative',
+    zIndex: 1,
+    width: 'min(680px, calc(100% - 32px))',
+    margin: '0 auto',
+    padding: '42px 24px 16px',
+    borderRadius: 24,
+    border: '1px solid rgba(255,252,245,0.62)',
+    boxShadow: '0 14px 34px rgba(28,18,8,0.18), inset 0 1px 0 rgba(255,255,255,0.65)',
+    backdropFilter: 'blur(8px) saturate(1.05)',
+    WebkitBackdropFilter: 'blur(8px) saturate(1.05)',
   },
   doorplateInner: {
     position: 'relative',
     zIndex: 1,
-    maxWidth: 960,
-    margin: '0 auto',
-    paddingLeft: 20,
-    paddingRight: 20,
+    width: '100%',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -280,7 +280,7 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '8px 20px',
     borderRadius: 20,
     border: '1px solid rgba(193,127,60,0.35)',
-    background: 'rgba(255,250,240,0.55)',
+    background: 'rgba(255,250,240,0.72)',
     color: '#8B5A2B',
     fontSize: 13,
     fontWeight: 500,
