@@ -310,19 +310,38 @@ export default function NeighborContentBlock({
             </div>
           </div>
 
-          {postA && (
+          {(postA || !postB) && (
             <div style={styles.colPost}>
               <div style={styles.postFrame}>
                 {roomA && !isLivingCorridor && (
                   <div style={styles.roomTagOverlay}>{roomA.roomName}</div>
                 )}
-                <PostBlock
-                  post={postA}
-                  variant="gallery"
-                  showViewMeta={false}
-                  showComments={false}
-                  onClick={() => onPostClick?.(postA.id, roomA?.roomId)}
-                />
+                {postA ? (
+                  <PostBlock
+                    post={postA}
+                    variant="gallery"
+                    showViewMeta={false}
+                    showComments={false}
+                    onClick={() => onPostClick?.(postA.id, roomA?.roomId)}
+                  />
+                ) : (
+                  <div className="cn-quiet-house">
+                    <div className="cn-quiet-house-houses" aria-hidden="true">
+                      <span className="cn-empty-house" />
+                      <span className="cn-empty-house cn-empty-house-tall" />
+                      <span className="cn-empty-house" />
+                    </div>
+                    <div className="cn-quiet-house-window" aria-hidden="true" />
+                    <div style={styles.quietHouseText}>
+                      {isLivingCorridor ? '아직 조용한 방이에요' : '아직 조용한 집이에요'}
+                    </div>
+                    <div style={styles.quietHouseSub}>
+                      {isLivingCorridor
+                        ? '이 방에는 아직 글이 없어요'
+                        : '공개방에 아직 글이 없어요. 이웃 신청을 하면 새 소식을 만날 수 있어요'}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -532,6 +551,13 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'rgba(254,252,248,0.92)', color: '#2C4A28',
     fontSize: 13, fontWeight: 600, cursor: 'pointer',
     boxShadow: '0 2px 8px rgba(44,24,16,0.10)',
+  },
+  quietHouseText: {
+    position: 'relative', zIndex: 1, fontSize: 14, fontWeight: 600, color: '#2C1810',
+  },
+  quietHouseSub: {
+    position: 'relative', zIndex: 1, fontSize: 12, color: '#5C4A35',
+    lineHeight: 1.6, maxWidth: 260,
   },
   stage: { position: 'relative' },
   edgeArrow: {
