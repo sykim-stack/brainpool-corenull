@@ -34,7 +34,6 @@ function isYardVisibleRoom(rm: any) {
   return rm.visibility === 'public' || rm.visibility === 'invite'
 }
 
-const COREHUB_URL = 'https://brainpool-corehub.vercel.app/api/corehub/opportunities'
 // A-5 (2026-11-16): 마당 라벨은 CoreNull이 자기 영역에서 붙인다.
 // CoreHub은 소비자를 지정하지 않으므로(action_type 폐지) 제안 "종류"로 매핑하고,
 // Hub가 쓴 문구(payload.message)에 의존하지 않는다.
@@ -295,9 +294,7 @@ export default function YardClient({
 
   useEffect(() => {
     if (!isOwner) return
-    const key = getOwnerKey()
-    if (!key) return
-    fetch(`${COREHUB_URL}?owner_key=${key}`)
+    fetch('/api/corenull/opportunities')
       .then((r) => r.json())
       .then((d) => {
         const items = Array.isArray(d.data) ? d.data : []
@@ -522,7 +519,14 @@ export default function YardClient({
           cta: relationCta,
         }}
         discoveries={isOwner ? discoveries : []}
-        onDiscoveryDismiss={(id) => setDiscoveries((prev) => prev.filter((d) => d.id !== id))}
+        onDiscoveryDismiss={(id) => {
+          setDiscoveries((prev) => prev.filter((d) => d.id !== id))
+          fetch('/api/corenull/opportunities', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ opportunity_id: id }),
+          }).catch(() => {})
+        }}
         recommended={alleyNeighbors}
         onRecommendHouseClick={(hId) => router.push(`/houses/${hId}/yard`)}
         onAcceptedNeighborClick={(hId) => router.push(`/houses/${hId}/living`)}
