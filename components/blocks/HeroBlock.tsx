@@ -1,6 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
+import {
+  getSeasonInfo,
+  mixColor,
+  rgba,
+  weatherPhrase,
+  WEATHER_TINT,
+  type Rgb,
+  type SeasonInfo,
+  type WeatherInfo,
+} from '@/lib/seasonWeather'
 
 import RingBlock, { RingData } from './RingBlock'
 
@@ -44,11 +55,12 @@ function getTimeOfDay(hour: number): TimeOfDay {
   return 'night'
 }
 
-const GLOW_BY_TIME: Record<TimeOfDay, string> = {
-  morning: 'rgba(255,214,165,0.28)',
-  day: 'rgba(255,244,194,0.18)',
-  evening: 'rgba(255,160,110,0.26)',
-  night: 'rgba(160,180,255,0.16)',
+/* 시간대 글로우: 시간대 = 명도·온도 축. 계절 색조와 합성해 쓴다. */
+const GLOW_BY_TIME: Record<TimeOfDay, { color: Rgb; alpha: number }> = {
+  morning: { color: { r: 255, g: 214, b: 165 }, alpha: 0.28 },
+  day: { color: { r: 255, g: 244, b: 194 }, alpha: 0.18 },
+  evening: { color: { r: 255, g: 160, b: 110 }, alpha: 0.26 },
+  night: { color: { r: 160, g: 180, b: 255 }, alpha: 0.16 },
 }
 
 const DEFAULT_GRADIENT = 'linear-gradient(135deg, #4A5240 0%, #7A8C6E 60%, #C8D5B9 100%)'
@@ -69,14 +81,55 @@ export default function HeroBlock({
     .join(' · ')
   const imagePosition = { x: 50, y: 50, scale: 1, ...(background.position || {}) }
 
-  // 시간대 틴트는 마운트 후에만 적용해 hydration 불일치를 피한다.
+  // 시간대·계절 틴트는 마운트 후에만 적용해 hydration 불일치를 피한다.
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay | null>(null)
+  const [season, setSeason] = useState<SeasonInfo | null>(null)
   useEffect(() => {
-    const update = () => setTimeOfDay(getTimeOfDay(new Date().getHours()))
+    const update = () => {
+      const now = new Date()
+      setTimeOfDay(getTimeOfDay(now.getHours()))
+      setSeason(getSeasonInfo(now))
+    }
     update()
     const timer = window.setInterval(update, 10 * 60 * 1000)
     return () => window.clearInterval(timer)
   }, [])
+
+  // 날씨: 진입 시 1회만 비동기 후적용한다. 실패하면 계절+시간대만으로
+  // 완성된 화면이다. 재시도 루프 없음. 발견 카드·창문 불은 건드리지 않는다.
+  const [weather, setWeather] = useState<WeatherInfo | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/corenull/weather')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json && json.data) setWeather(json.data as WeatherInfo)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // 탭이 비활성이면 입자 애니메이션을 멈춘다.
+  const [particlesPaused, setParticlesPaused] = useState(false)
+  useEffect(() => {
+    const onVisibility = () => setParticlesPaused(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  // 글로우 합성: 시간대 색에 계절 색조를 섞고, 맑은 낮이면 살짝 강하게.
+  const glowBackground = useMemo(() => {
+    if (!timeOfDay) return undefined
+    const glow = GLOW_BY_TIME[timeOfDay]
+    const color = season ? mixColor(glow.color, season.color, 0.45) : glow.color
+    const alpha =
+      weather?.condition === 'clear' && timeOfDay === 'day'
+        ? Math.min(glow.alpha + 0.08, 0.34)
+        : glow.alpha
+    return rgba(color, alpha)
+  }, [timeOfDay, season, weather])
 
   return (
     <div style={styles.wrapper}>
@@ -99,9 +152,14 @@ export default function HeroBlock({
         <div
           style={{
             ...styles.backgroundGlow,
-            ...(timeOfDay ? { background: GLOW_BY_TIME[timeOfDay] } : {}),
+            ...(glowBackground ? { background: glowBackground } : {}),
           }}
         />
+        {/* 날씨 입자: 배경 위·문패 아래 층위, 히어로(커버) 영역 한정.
+            reduced-motion에서는 globals.css가 입자를 끈다. */}
+        {weather && (
+          <WeatherParticles condition={weather.condition} paused={particlesPaused} />
+        )}
         {heroControls && <div style={styles.heroControls}>{heroControls}</div>}
       </div>
 
@@ -128,13 +186,38 @@ export default function HeroBlock({
       <div
         className="bleed-full cn-doorplate-time"
         data-time={timeOfDay ?? undefined}
+        data-season={season?.season}
+        data-weather={weather?.condition}
         style={styles.doorplate}
       >
+        {/* 계절 색조 한 겹 (알파 ≤ 0.15, 문패 가독성 우선) */}
+        {season && (
+          <div
+            aria-hidden
+            className="cn-season-tint"
+            style={{
+              ...styles.tintOverlay,
+              background: `linear-gradient(180deg, ${rgba(season.color, 0.15)} 0%, ${rgba(season.color, 0.08)} 100%)`,
+            }}
+          />
+        )}
+        {/* 날씨 색조 한 겹 (흐림 채도 낮춤, 비 차갑게 등) */}
+        {weather && WEATHER_TINT[weather.condition] && (
+          <div
+            aria-hidden
+            className="cn-weather-tint"
+            style={{
+              ...styles.tintOverlay,
+              background: WEATHER_TINT[weather.condition] as string,
+            }}
+          />
+        )}
         <div style={styles.doorplateInner}>
           {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
           <div style={styles.title}>{doorplate.title}</div>
           {doorplate.description && <div style={styles.description}>{doorplate.description}</div>}
           {stats && <div style={styles.stats}>{stats}</div>}
+          {weather && <div style={styles.weatherPhrase}>{weatherPhrase(weather)}</div>}
           {doorplate.cta && (
             <button
               type="button"
@@ -151,6 +234,71 @@ export default function HeroBlock({
           {doorplateHandles}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * 날씨 입자 층. 비 빗줄기 / 눈 눈송이 / 안개 그라데이션.
+ * 개수 상한 40 이하, CSS 애니메이션만 사용, pointer-events 없음.
+ * 모바일에서는 globals.css가 일부 입자를 숨겨 밀도를 낮춘다.
+ * 배치는 인덱스 기반 결정적 의사난수라 리렌더에도 흔들리지 않는다.
+ */
+function WeatherParticles({
+  condition,
+  paused,
+}: {
+  condition: WeatherInfo['condition']
+  paused: boolean
+}) {
+  const particles = useMemo(() => {
+    if (condition !== 'rain' && condition !== 'snow') return []
+    const count = condition === 'rain' ? 36 : 28
+    return Array.from({ length: count }, (_, i) => {
+      const rand = (salt: number) => {
+        const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453
+        return x - Math.floor(x)
+      }
+      return {
+        left: rand(1) * 100,
+        delay: -rand(2) * 4,
+        duration:
+          condition === 'rain' ? 0.7 + rand(3) * 0.5 : 5 + rand(3) * 5,
+        size: condition === 'rain' ? 10 + rand(4) * 10 : 3 + rand(4) * 4,
+        drift: (rand(5) - 0.5) * 40,
+        opacity: 0.35 + rand(6) * 0.45,
+      }
+    })
+  }, [condition])
+
+  if (condition === 'fog') {
+    return <div aria-hidden className="cn-weather-fog" />
+  }
+  if (particles.length === 0) return null
+
+  return (
+    <div
+      aria-hidden
+      className={`cn-weather-particles${paused ? ' cn-weather-paused' : ''}`}
+    >
+      {particles.map((p, i) => (
+        <span
+          key={i}
+          className={condition === 'rain' ? 'cn-rain-drop' : 'cn-snow-flake'}
+          style={
+            {
+              left: `${p.left}%`,
+              animationDelay: `${p.delay}s`,
+              animationDuration: `${p.duration}s`,
+              opacity: p.opacity,
+              ...(condition === 'rain'
+                ? { height: p.size }
+                : { width: p.size, height: p.size }),
+              '--cn-drift': `${p.drift}px`,
+            } as unknown as React.CSSProperties
+          }
+        />
+      ))}
     </div>
   )
 }
@@ -269,6 +417,18 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#6E5942',
     marginTop: 2,
     textShadow: '0 1px 8px rgba(255,248,235,0.85)',
+  },
+  weatherPhrase: {
+    fontSize: 12,
+    color: '#7A6650',
+    textShadow: '0 1px 8px rgba(255,248,235,0.85)',
+  },
+  /* 계절·날씨 색조 오버레이: 문패 글자 아래, 시간대 틴트 위 */
+  tintOverlay: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 0,
+    pointerEvents: 'none',
   },
   cta: {
     marginTop: 6,

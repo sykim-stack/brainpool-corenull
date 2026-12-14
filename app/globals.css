@@ -505,3 +505,77 @@ body {
   background: rgba(40,34,28,0.45);
   box-shadow: inset 0 0 3px rgba(0,0,0,0.55);
 }
+
+/* 계절·날씨 층 (마당 생명감: 계절 색조 + 날씨 기운)
+   우선순위: 발견 카드 > 창문 불 > 나이테·씨앗 > 날씨 > 계절·시간대.
+   이 층은 배경에만 얹히고 위 층들을 건드리지 않는다. */
+.cn-season-tint,
+.cn-weather-tint {
+  transition: background 1.2s ease;
+}
+/* 입자 층: 히어로(커버) 영역 한정, 배경 위·문패 아래, 클릭 통과 */
+.cn-weather-particles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.cn-weather-paused .cn-rain-drop,
+.cn-weather-paused .cn-snow-flake {
+  animation-play-state: paused;
+}
+.cn-rain-drop {
+  position: absolute;
+  top: -24px;
+  width: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(200,220,245,0) 0%, rgba(200,220,245,0.85) 100%);
+  transform: rotate(12deg);
+  animation-name: cn-rain-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes cn-rain-fall {
+  from { transform: translate3d(0, -24px, 0) rotate(12deg); }
+  to { transform: translate3d(-56px, 264px, 0) rotate(12deg); }
+}
+.cn-snow-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.35) 70%, rgba(255,255,255,0) 100%);
+  animation-name: cn-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes cn-snow-fall {
+  from { transform: translate3d(0, -12px, 0); }
+  to { transform: translate3d(var(--cn-drift, 0px), 244px, 0); }
+}
+/* 안개: 히어로 하단 그라데이션 (빈 골목 풍경의 안개 톤 재사용) */
+.cn-weather-fog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 55%;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(232,236,234,0) 0%, rgba(232,236,234,0.38) 62%, rgba(238,240,236,0.62) 100%);
+}
+/* 모바일: 입자 밀도를 화면 폭에 비례해 낮춘다 */
+@media (max-width: 767px) {
+  .cn-rain-drop:nth-child(2n),
+  .cn-snow-flake:nth-child(2n) {
+    display: none;
+  }
+}
+/* reduced-motion: 입자는 끄고 색조·문구만 유지한다 */
+@media (prefers-reduced-motion: reduce) {
+  .cn-weather-particles { display: none; }
+  .cn-season-tint,
+  .cn-weather-tint { transition: none; }
+}
