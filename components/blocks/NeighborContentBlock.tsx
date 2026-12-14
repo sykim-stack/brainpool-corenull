@@ -53,6 +53,25 @@ const DEFAULT_RING: RingData = {
   ],
 }
 
+
+/** 창문 불 단계: 공개방 최신 글 시각 기준.
+ *  bright = 3일 이내(최근 활동), warm = 14일 이내, dim = 60일 이내,
+ *  dark = 그 이상이거나 글 없음(빈집·더미집은 어둡게 물러난다) */
+export type WindowLightLevel = 'bright' | 'warm' | 'dim' | 'dark'
+export function windowLightLevel(neighbor: NeighborChip | null | undefined): WindowLightLevel {
+  let latest = 0
+  for (const room of neighbor?.rooms || []) {
+    const t = room.latestPost?.created_at ? new Date(room.latestPost.created_at).getTime() : 0
+    if (t > latest) latest = t
+  }
+  if (!latest) return 'dark'
+  const days = (Date.now() - latest) / 86400000
+  if (days <= 3) return 'bright'
+  if (days <= 14) return 'warm'
+  if (days <= 60) return 'dim'
+  return 'dark'
+}
+
 /** 높이: CSS --cn-alley-frame (모바일 280 / PC 400) */
 const ALLEY_FRAME_HEIGHT = 'var(--cn-alley-frame)'
 
@@ -91,18 +110,10 @@ export default function NeighborContentBlock({
 
   const roomPageCount = Math.max(1, Math.ceil(rooms.length / step) || 1)
   const roomPage = Math.min(Math.floor(roomIdx / step), roomPageCount - 1)
-  const postA = rooms[roomPage * step]?.latestPost || null
-  const postB = step === 2 ? rooms[roomPage * step + 1]?.latestPost || null : null
   const roomA = rooms[roomPage * step]
-  const roomB = step === 2 ? rooms[roomPage * step + 1] : undefined
 
   const navigateRooms = neighbors.length <= 1 && rooms.length > step
 
-  const activeRoomIndex = roomPage * step
-  const resolvedCoverUrl =
-    tier === 'invite' && rooms.length > 0
-      ? rooms[activeRoomIndex]?.coverUrl || roomCorridorCoverUrl(activeRoomIndex)
-      : current?.coverUrl || null
 
   const goNeighbor = (dir: -1 | 1) => {
     if (neighbors.length <= 1) return
@@ -154,6 +165,187 @@ export default function NeighborContentBlock({
 
   const isLivingCorridor = showRoomThumbnails || tier === 'invite'
 
+
+  const renderAlleyRow = (
+    slideNeighbor: NeighborChip | null,
+    slideRooms: NeighborRoomSlot[],
+    slideRoomPage: number,
+    isActive: boolean,
+  ) => {
+    const current = slideNeighbor
+    const rooms = slideRooms
+    const postA = rooms[slideRoomPage * step]?.latestPost || null
+    const postB = step === 2 ? rooms[slideRoomPage * step + 1]?.latestPost || null : null
+    const roomA = rooms[slideRoomPage * step]
+    const roomB = step === 2 ? rooms[slideRoomPage * step + 1] : undefined
+    const activeRoomIndex = slideRoomPage * step
+    const resolvedCoverUrl =
+      tier === 'invite' && rooms.length > 0
+        ? rooms[activeRoomIndex]?.coverUrl || roomCorridorCoverUrl(activeRoomIndex)
+        : current?.coverUrl || null
+    const lightLevel = windowLightLevel(current)
+    void isActive
+    return (
+        <div
+          className="cn-alley-row"
+          data-posts={Number(!!postA) + Number(!!postB)}
+          onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div style={styles.col1}>
+            <div
+              style={{
+                ...styles.cover,
+                background: resolvedCoverUrl
+                  ? `center/cover no-repeat url(${resolvedCoverUrl})`
+                  : COVER_GRADIENT[tier],
+              }}
+              onClick={() => {
+                if (isLivingCorridor && roomA?.roomId && postA && onPostClick) {
+                  onPostClick(postA.id, roomA.roomId)
+                } else if (current) {
+                  onNeighborClick(current.houseId)
+                }
+              }}
+            >
+              <div style={isLivingCorridor ? styles.corridorShade : styles.coverShade} />
+              {!isLivingCorridor && (
+                <>
+                  {lightLevel === 'dark' && <div className="cn-house-dark" />}
+                  {lightLevel === 'dim' && <div className="cn-house-dim" />}
+                  <div className="cn-window-light" data-level={lightLevel} aria-hidden="true" />
+                </>
+              )}
+              {!isLivingCorridor && (
+                <div style={styles.profileCenter}>
+                  <RingBlock
+                    data={current?.ring || DEFAULT_RING}
+                    size={128}
+                    centerContent={
+                      current?.avatarUrl ? (
+                        <img src={current.avatarUrl} alt="" style={styles.avatarImg} />
+                      ) : (
+                        <span style={{ fontSize: 28 }}>{current?.langFlag || '🏡'}</span>
+                      )
+                    }
+                  />
+                  <div style={styles.profileName}>{current?.title}</div>
+                </div>
+              )}
+
+              {mode === 'recommend' && onApplyNeighbor && current && (
+                <button
+                  type="button"
+                  style={{
+                    ...styles.applyBtnInCover,
+                    opacity: current.requestPending || applyLoadingHouseId === current.houseId ? 0.55 : 1,
+                  }}
+                  disabled={!!current.requestPending || applyLoadingHouseId === current.houseId}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onApplyNeighbor(current.houseId)
+                  }}
+                >
+                  {current.requestPending
+                    ? '신청중'
+                    : applyLoadingHouseId === current.houseId
+                      ? '…'
+                      : '신청'}
+                </button>
+              )}
+
+              {isLivingCorridor && rooms.length > 0 && (
+                <div
+                  style={styles.roomThumbnailsOnCover}
+                  aria-label="방 선택"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {rooms.map((room, index) => {
+                    const image = room.coverUrl || roomCorridorCoverUrl(index)
+                    const selected = index === activeRoomIndex
+                    return (
+                      <button
+                        key={room.roomId}
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={`${room.roomName} 선택`}
+                        style={{
+                          ...styles.roomThumbnailOnCover,
+                          ...(selected ? styles.roomThumbnailOnCoverActive : {}),
+                        }}
+                        onClick={() => setRoomIdx(index)}
+                      >
+                        <img src={image} alt="" style={styles.roomThumbnailImage} />
+                        <span
+                          style={{
+                            ...styles.roomThumbnailNameOnCover,
+                            ...(selected ? styles.roomThumbnailNameActive : {}),
+                          }}
+                        >
+                          {room.roomName}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {postA && (
+            <div style={styles.colPost}>
+              <div style={styles.postFrame}>
+                {roomA && !isLivingCorridor && (
+                  <div style={styles.roomTagOverlay}>{roomA.roomName}</div>
+                )}
+                <PostBlock
+                  post={postA}
+                  variant="gallery"
+                  showViewMeta={false}
+                  showComments={false}
+                  onClick={() => onPostClick?.(postA.id, roomA?.roomId)}
+                />
+              </div>
+            </div>
+          )}
+
+          {postB && (
+            <div style={styles.colPost}>
+              <div style={styles.postFrame}>
+                {roomB && (
+                  <div style={styles.roomTagOverlay}>{roomB.roomName}</div>
+                )}
+                <PostBlock
+                  post={postB}
+                  variant="gallery"
+                  showViewMeta={false}
+                  showComments={false}
+                  onClick={() => onPostClick?.(postB.id, roomB?.roomId)}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+    )
+  }
+
+  const slideIndex = navigateRooms ? roomPage : neighborIdx
+  const slides = navigateRooms
+    ? Array.from({ length: roomPageCount }).map((_, i) => ({
+        key: `room-page-${i}`,
+        node: renderAlleyRow(current, rooms, i, i === roomPage),
+      }))
+    : neighbors.map((neighbor, i) => ({
+        key: neighbor.neighborId || neighbor.houseId,
+        node: renderAlleyRow(
+          neighbor,
+          neighbor.rooms || [],
+          i === neighborIdx ? roomPage : 0,
+          i === neighborIdx,
+        ),
+      }))
+
   return (
     <section style={styles.section}>
       <div style={styles.header}>
@@ -179,137 +371,24 @@ export default function NeighborContentBlock({
           )}
 
           <div
-            className="cn-alley-row"
-            data-posts={Number(!!postA) + Number(!!postB)}
+            className="cn-alley-viewport"
             onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
             onTouchEnd={handleTouchEnd}
           >
-            <div style={styles.col1}>
-              <div
-                style={{
-                  ...styles.cover,
-                  background: resolvedCoverUrl
-                    ? `center/cover no-repeat url(${resolvedCoverUrl})`
-                    : COVER_GRADIENT[tier],
-                }}
-                onClick={() => {
-                  if (isLivingCorridor && roomA?.roomId && postA && onPostClick) {
-                    onPostClick(postA.id, roomA.roomId)
-                  } else if (current) {
-                    onNeighborClick(current.houseId)
-                  }
-                }}
-              >
-                <div style={isLivingCorridor ? styles.corridorShade : styles.coverShade} />
-                {!isLivingCorridor && (
-                  <div style={styles.profileCenter}>
-                    <RingBlock
-                      data={current?.ring || DEFAULT_RING}
-                      size={128}
-                      centerContent={
-                        current?.avatarUrl ? (
-                          <img src={current.avatarUrl} alt="" style={styles.avatarImg} />
-                        ) : (
-                          <span style={{ fontSize: 28 }}>{current?.langFlag || '🏡'}</span>
-                        )
-                      }
-                    />
-                    <div style={styles.profileName}>{current?.title}</div>
-                  </div>
-                )}
-
-                {mode === 'recommend' && onApplyNeighbor && current && (
-                  <button
-                    type="button"
-                    style={{
-                      ...styles.applyBtnInCover,
-                      opacity: current.requestPending || applyLoadingHouseId === current.houseId ? 0.55 : 1,
-                    }}
-                    disabled={!!current.requestPending || applyLoadingHouseId === current.houseId}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onApplyNeighbor(current.houseId)
-                    }}
-                  >
-                    {current.requestPending
-                      ? '신청중'
-                      : applyLoadingHouseId === current.houseId
-                        ? '…'
-                        : '신청'}
-                  </button>
-                )}
-
-                {isLivingCorridor && rooms.length > 0 && (
-                  <div
-                    style={styles.roomThumbnailsOnCover}
-                    aria-label="방 선택"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {rooms.map((room, index) => {
-                      const image = room.coverUrl || roomCorridorCoverUrl(index)
-                      const selected = index === activeRoomIndex
-                      return (
-                        <button
-                          key={room.roomId}
-                          type="button"
-                          aria-pressed={selected}
-                          aria-label={`${room.roomName} 선택`}
-                          style={{
-                            ...styles.roomThumbnailOnCover,
-                            ...(selected ? styles.roomThumbnailOnCoverActive : {}),
-                          }}
-                          onClick={() => setRoomIdx(index)}
-                        >
-                          <img src={image} alt="" style={styles.roomThumbnailImage} />
-                          <span
-                            style={{
-                              ...styles.roomThumbnailNameOnCover,
-                              ...(selected ? styles.roomThumbnailNameActive : {}),
-                            }}
-                          >
-                            {room.roomName}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+            <div
+              className="cn-alley-track"
+              style={{ transform: `translateX(-${slideIndex * 100}%)` }}
+            >
+              {slides.map((slide, i) => (
+                <div
+                  key={slide.key}
+                  className="cn-alley-slide"
+                  aria-hidden={i !== slideIndex}
+                >
+                  {slide.node}
+                </div>
+              ))}
             </div>
-
-            {postA && (
-              <div style={styles.colPost}>
-                <div style={styles.postFrame}>
-                  {roomA && !isLivingCorridor && (
-                    <div style={styles.roomTagOverlay}>{roomA.roomName}</div>
-                  )}
-                  <PostBlock
-                    post={postA}
-                    variant="gallery"
-                    showViewMeta={false}
-                    showComments={false}
-                    onClick={() => onPostClick?.(postA.id, roomA?.roomId)}
-                  />
-                </div>
-              </div>
-            )}
-
-            {postB && (
-              <div style={styles.colPost}>
-                <div style={styles.postFrame}>
-                  {roomB && (
-                    <div style={styles.roomTagOverlay}>{roomB.roomName}</div>
-                  )}
-                  <PostBlock
-                    post={postB}
-                    variant="gallery"
-                    showViewMeta={false}
-                    showComments={false}
-                    onClick={() => onPostClick?.(postB.id, roomB?.roomId)}
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
           {roomPageCount > 1 && !isLivingCorridor && (

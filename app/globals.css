@@ -294,3 +294,54 @@ body {
   .cn-discovery-card-closing { animation: none; }
   .cn-doorplate-time { transition: none; }
 }
+
+/* 골목 슬라이드 + 이웃집 창문 불 (마당 생명감 2단계) */
+.cn-alley-viewport { overflow: hidden; }
+.cn-alley-track {
+  display: flex;
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+.cn-alley-slide { flex: 0 0 100%; min-width: 0; }
+.cn-alley-slide[aria-hidden="true"] { pointer-events: none; }
+
+/* 창문 불: 공개방 최신 글 시각 기준.
+   bright = 3일 이내, warm = 14일 이내, dim = 60일 이내, dark = 그 이상/글 없음 */
+.cn-window-light {
+  position: absolute; top: 12px; right: 12px; z-index: 3;
+  width: 12px; height: 12px; border-radius: 50%;
+  pointer-events: none;
+}
+.cn-window-light[data-level="bright"] {
+  background: radial-gradient(circle, #FFF3C4 0%, #FFC95C 55%, rgba(255,180,60,0) 100%);
+  box-shadow: 0 0 14px 6px rgba(255,190,80,0.75);
+  animation: cn-window-pulse 2.6s ease-in-out infinite;
+}
+.cn-window-light[data-level="warm"] {
+  background: radial-gradient(circle, #FFE9B8 0%, #E8B96A 60%, rgba(232,185,106,0) 100%);
+  box-shadow: 0 0 9px 4px rgba(232,185,106,0.5);
+}
+.cn-window-light[data-level="dim"] {
+  background: radial-gradient(circle, rgba(240,220,180,0.8) 0%, rgba(200,170,120,0.35) 70%, rgba(200,170,120,0) 100%);
+  box-shadow: 0 0 4px 2px rgba(200,170,120,0.25);
+}
+.cn-window-light[data-level="dark"] {
+  background: rgba(40,34,28,0.55);
+  box-shadow: inset 0 0 3px rgba(0,0,0,0.6);
+}
+.cn-house-dark {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(24,20,16,0.28) 0%, rgba(24,20,16,0.48) 100%);
+}
+.cn-house-dim {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(24,20,16,0.12) 0%, rgba(24,20,16,0.26) 100%);
+}
+@keyframes cn-window-pulse {
+  0%, 100% { box-shadow: 0 0 14px 6px rgba(255,190,80,0.75); }
+  50% { box-shadow: 0 0 18px 9px rgba(255,190,80,0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-alley-track { transition: none; }
+  .cn-window-light[data-level="bright"] { animation: none; }
+}
