@@ -205,7 +205,7 @@ export default function NeighborContentBlock({
     return (
         <div
           className="cn-alley-row"
-          data-posts={Number(!!postA) + Number(!!postB)}
+          data-posts={(postA || !postB ? 1 : 0) + (postB ? 1 : 0)}
           onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
           onTouchEnd={handleTouchEnd}
         >
