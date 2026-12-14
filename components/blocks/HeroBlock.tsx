@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+
 import RingBlock, { RingData } from './RingBlock'
 
 export interface HeroBackground {
@@ -33,6 +35,22 @@ export interface HeroBlockProps {
   doorplateHandles?: React.ReactNode
 }
 
+type TimeOfDay = 'morning' | 'day' | 'evening' | 'night'
+
+function getTimeOfDay(hour: number): TimeOfDay {
+  if (hour >= 5 && hour < 10) return 'morning'
+  if (hour >= 10 && hour < 17) return 'day'
+  if (hour >= 17 && hour < 21) return 'evening'
+  return 'night'
+}
+
+const GLOW_BY_TIME: Record<TimeOfDay, string> = {
+  morning: 'rgba(255,214,165,0.28)',
+  day: 'rgba(255,244,194,0.18)',
+  evening: 'rgba(255,160,110,0.26)',
+  night: 'rgba(160,180,255,0.16)',
+}
+
 const DEFAULT_GRADIENT = 'linear-gradient(135deg, #4A5240 0%, #7A8C6E 60%, #C8D5B9 100%)'
 const RING_SIZE = 230
 const BG_HEIGHT = 220
@@ -51,6 +69,15 @@ export default function HeroBlock({
     .join(' · ')
   const imagePosition = { x: 50, y: 50, scale: 1, ...(background.position || {}) }
 
+  // 시간대 틴트는 마운트 후에만 적용해 hydration 불일치를 피한다.
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay | null>(null)
+  useEffect(() => {
+    const update = () => setTimeOfDay(getTimeOfDay(new Date().getHours()))
+    update()
+    const timer = window.setInterval(update, 10 * 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   return (
     <div style={styles.wrapper}>
       <div
@@ -65,7 +92,13 @@ export default function HeroBlock({
         }}
       >
         <div style={styles.backgroundShade} />
-        <div style={styles.backgroundGlow} />
+        {timeOfDay && <div className="cn-hero-tint" data-time={timeOfDay} />}
+        <div
+          style={{
+            ...styles.backgroundGlow,
+            ...(timeOfDay ? { background: GLOW_BY_TIME[timeOfDay] } : {}),
+          }}
+        />
         {heroControls && <div style={styles.heroControls}>{heroControls}</div>}
       </div>
 

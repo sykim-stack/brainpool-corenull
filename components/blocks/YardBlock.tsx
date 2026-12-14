@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
+
 import HeroBlock, { HeroBackground, HeroDoorplate } from './HeroBlock'
 import MyContentBlock from './MyContentBlock'
 import NeighborContentBlock, { NeighborChip } from './NeighborContentBlock'
@@ -118,6 +120,41 @@ export default function YardBlock({
   const alleyMode = visitorMode ? 'neighbor' : 'recommend'
   const acceptedRelations = relations.filter((r) => r.status === 'accepted')
 
+  // 발견 카드 닫기 애니메이션: 소비(PATCH)는 즉시 호출하고 화면 제거만 지연한다.
+  const [visibleDiscoveries, setVisibleDiscoveries] = useState<DiscoveryItem[]>(discoveries)
+  const [closingIds, setClosingIds] = useState<Set<string>>(new Set())
+  const closingRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    setVisibleDiscoveries((prev) => {
+      const prevIds = new Set(prev.map((d) => d.id))
+      const kept = prev.filter(
+        (d) => closingRef.current.has(d.id) || discoveries.some((x) => x.id === d.id),
+      )
+      const added = discoveries.filter((d) => !prevIds.has(d.id))
+      return [...kept, ...added]
+    })
+  }, [discoveries])
+
+  const handleDiscoveryDismiss = (id: string) => {
+    if (closingRef.current.has(id)) return
+    onDiscoveryDismiss?.(id)
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      setVisibleDiscoveries((prev) => prev.filter((d) => d.id !== id))
+      return
+    }
+    closingRef.current.add(id)
+    setClosingIds(new Set(closingRef.current))
+    window.setTimeout(() => {
+      closingRef.current.delete(id)
+      setClosingIds(new Set(closingRef.current))
+      setVisibleDiscoveries((prev) => prev.filter((d) => d.id !== id))
+    }, 320)
+  }
+
   return (
     <div>
       <HeroBlock
@@ -130,16 +167,26 @@ export default function YardBlock({
         doorplateHandles={!visitorMode ? doorplateHandles : undefined}
       />
 
-      {discoveries.length > 0 && (
+      {visibleDiscoveries.length > 0 && (
         <section style={styles.discoverySection}>
           <div style={styles.discoveryTitle}>✨ 오늘의 발견</div>
           <div style={styles.discoveryList}>
-            {discoveries.map((d) => (
-              <div key={d.id} style={styles.discoveryCard}>
-                <span style={styles.discoveryText}>{d.label}</span>
-                <button style={styles.discoveryDismiss} onClick={() => onDiscoveryDismiss?.(d.id)}>✕</button>
-              </div>
-            ))}
+            {visibleDiscoveries.map((d, i) => {
+              const closing = closingIds.has(d.id)
+              return (
+                <div
+                  key={d.id}
+                  className={closing ? 'cn-discovery-card cn-discovery-card-closing' : 'cn-discovery-card'}
+                  style={{
+                    ...styles.discoveryCard,
+                    animationDelay: closing ? '0ms' : `${i * 70}ms`,
+                  }}
+                >
+                  <span style={styles.discoveryText}>{d.label}</span>
+                  <button style={styles.discoveryDismiss} onClick={() => handleDiscoveryDismiss(d.id)}>✕</button>
+                </div>
+              )
+            })}
           </div>
         </section>
       )}

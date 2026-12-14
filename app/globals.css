@@ -243,3 +243,44 @@ body {
 .cn-sample-bg * {
   pointer-events: none !important;
 }
+
+/* 발견 카드 움직임 + 시간대 틴트 (마당 생명감 1단계) */
+@keyframes cn-discovery-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cn-discovery-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+.cn-discovery-card {
+  animation: cn-discovery-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+.cn-discovery-card-closing {
+  animation: cn-discovery-out 0.3s ease-in both;
+  pointer-events: none;
+}
+.cn-hero-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 1.2s ease;
+}
+.cn-hero-tint[data-time="morning"] {
+  background: linear-gradient(180deg, rgba(255,183,120,0.22) 0%, rgba(255,220,170,0.05) 55%, rgba(255,190,130,0.12) 100%);
+}
+.cn-hero-tint[data-time="day"] {
+  background: linear-gradient(180deg, rgba(255,246,200,0.10) 0%, rgba(255,246,200,0) 55%, rgba(255,240,190,0.05) 100%);
+}
+.cn-hero-tint[data-time="evening"] {
+  background: linear-gradient(180deg, rgba(255,130,90,0.24) 0%, rgba(200,110,110,0.10) 55%, rgba(120,70,120,0.14) 100%);
+}
+.cn-hero-tint[data-time="night"] {
+  background: linear-gradient(180deg, rgba(20,30,70,0.38) 0%, rgba(25,35,80,0.26) 55%, rgba(30,40,90,0.22) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-discovery-card,
+  .cn-discovery-card-closing { animation: none; }
+  .cn-hero-tint { transition: none; }
+}
