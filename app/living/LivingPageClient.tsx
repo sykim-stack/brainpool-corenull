@@ -15,7 +15,7 @@ import LivingBlock from '@/components/blocks/LivingBlock'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import { PostBlockData } from '@/components/blocks/PostBlock'
 import { NeighborChip, NeighborRoomSlot } from '@/components/blocks/NeighborContentBlock'
-import { RingData } from '@/components/blocks/RingBlock'
+import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import InlineHeroImageControls from '@/components/corenull/InlineHeroImageControls'
 import { createLivingSampleView } from '@/lib/livingSamples'
@@ -34,15 +34,6 @@ interface LivingPageClientProps {
   } | null
 }
 
-function buildRingData(roomCount: number): RingData {
-  return {
-    rings: [
-      { index: 0, weight: Math.min(roomCount / 6, 1) },
-      { index: 1, weight: 0.4 },
-      { index: 2, weight: 0.55 },
-    ],
-  }
-}
 
 function formatSince(iso?: string) {
   if (!iso) return undefined
@@ -174,7 +165,7 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
             />
           ) : undefined
         }
-        ring={buildRingData(roomCount)}
+        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount, neighborCount: corridor.length })}
         avatar={
           houseAvatarUrl(house) ? (
             <img

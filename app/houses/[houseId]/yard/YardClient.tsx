@@ -8,7 +8,7 @@ import YardBlock, { DiscoveryItem, YardRelationRow } from '@/components/blocks/Y
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import ShareModal from '@/components/corenull/ShareModal'
 import { PostBlockData } from '@/components/blocks/PostBlock'
-import { RingData } from '@/components/blocks/RingBlock'
+import { buildHouseRingData } from '@/lib/houseRings'
 import { NeighborChip, NeighborRoomSlot } from '@/components/blocks/NeighborContentBlock'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 
@@ -43,15 +43,6 @@ const OPPORTUNITY_LABEL: Record<string, string> = {
   'suggest.translation.help': '💬 번역 도움이 필요하신가요?',
 }
 
-function buildRingData(roomCount: number, neighborCount: number): RingData {
-  return {
-    rings: [
-      { index: 0, weight: Math.min(roomCount / 6, 1) },
-      { index: 1, weight: Math.min(neighborCount / 12, 1) },
-      { index: 2, weight: 0.5 },
-    ],
-  }
-}
 
 function formatSince(iso: string) {
   const d = new Date(iso)
@@ -497,7 +488,7 @@ export default function YardClient({
         loading={loading}
         visitorMode={isVisitor}
         background={houseHeroBackground(house, 'yard')}
-        ring={buildRingData(rooms.length, neighborCount)}
+        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount: rooms.length, neighborCount })}
         avatar={
           houseAvatarUrl(house) ? (
             <img
