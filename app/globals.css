@@ -91,8 +91,16 @@ body {
 .cn-alley-row[data-posts="1"] {
   grid-template-columns: 1fr;
 }
-.cn-alley-row[data-posts="2"] {
-  grid-template-columns: 1fr;
+@media (max-width: 767px) {
+  /* 모바일: 글 2개는 커버 아래 나란히. 세로로 쌓으면 글 2개 집 슬라이드만
+     길어져 글 0·1개 집 아래에 빈 공간이 생긴다. 나란히 두면 모든 슬라이드
+     높이가 커버+글 한 줄로 같아진다. */
+  .cn-alley-row[data-posts="2"] {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cn-alley-row[data-posts="2"] > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 @media (min-width: 768px) {
   .cn-alley-row[data-posts="0"] {
