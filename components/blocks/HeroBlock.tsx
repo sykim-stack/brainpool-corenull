@@ -52,7 +52,7 @@ const GLOW_BY_TIME: Record<TimeOfDay, string> = {
 }
 
 const DEFAULT_GRADIENT = 'linear-gradient(135deg, #4A5240 0%, #7A8C6E 60%, #C8D5B9 100%)'
-const RING_SIZE = 230
+const RING_SIZE = 184
 const BG_HEIGHT = 220
 
 export default function HeroBlock({
@@ -206,8 +206,8 @@ const styles: Record<string, React.CSSProperties> = {
     width: '100vw',
     left: '50%',
     marginLeft: '-50vw',
-    paddingTop: RING_SIZE / 2 + 16,
-    paddingBottom: 24,
+    paddingTop: RING_SIZE / 2 + 10,
+    paddingBottom: 16,
     textAlign: 'center',
     /* 배경은 globals.css의 .cn-doorplate-time 시간대 그라데이션이 담당 */
     borderBottom: '1px solid rgba(193,127,60,0.18)',
@@ -221,7 +221,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 6,
+    gap: 3,
   },
   flag: { fontSize: 12, color: '#9A8470' },
   title: {
@@ -233,16 +233,16 @@ const styles: Record<string, React.CSSProperties> = {
   description: {
     fontSize: 13,
     color: '#5C4A35',
-    lineHeight: 1.5,
+    lineHeight: 1.4,
   },
   stats: {
     fontSize: 12,
     color: '#9A8470',
-    marginTop: 4,
+    marginTop: 2,
   },
   cta: {
-    marginTop: 10,
-    padding: '10px 24px',
+    marginTop: 6,
+    padding: '8px 20px',
     borderRadius: 20,
     border: '1px solid rgba(193,127,60,0.35)',
     background: 'rgba(193,127,60,0.1)',
