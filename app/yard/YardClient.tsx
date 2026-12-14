@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getPostInterestState, interestPostBody } from '@/lib/interest'
 import TopBar from '@/components/blocks/TopBar'
-import YardBlock, { YardRelationRow } from '@/components/blocks/YardBlock'
+import YardBlock, { DiscoveryItem, YardRelationRow } from '@/components/blocks/YardBlock'
 import { NeighborChip } from '@/components/blocks/NeighborContentBlock'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import ShareModal from '@/components/corenull/ShareModal'
@@ -18,6 +18,19 @@ import { RingData } from '@/components/blocks/RingBlock'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import { createYardSampleView } from '@/lib/livingSamples'
 import { setActiveHouseId } from '@/lib/activeHouse'
+
+const OPPORTUNITY_LABEL: Record<string, string> = {
+  'nudge.seed.owner': '🌱 씨앗이 기다리고 있어요',
+  'celebrate.achievement': '🍎 씨앗이 열매가 됐어요',
+  'suggest.translation.help': '💬 번역 도움이 필요하신가요?',
+}
+
+function mapOpportunities(items: any[]): DiscoveryItem[] {
+  return (items || []).slice(0, 3).map((item: any) => ({
+    id: item.id,
+    label: OPPORTUNITY_LABEL[item.opportunity_type] || '발견',
+  }))
+}
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -119,6 +132,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
   const [neighborFeed, setNeighborFeed] = useState<PostBlockData[]>([])
   const [myPosts, setMyPosts] = useState<PostBlockData[]>([])
   const [bookmarks, setBookmarks] = useState<any[]>([])
+  const [discoveries, setDiscoveries] = useState<DiscoveryItem[]>([])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
   const [applyLoadingHouseId, setApplyLoadingHouseId] = useState<string | null>(null)
   const [showDoorplateEdit, setShowDoorplateEdit] = useState(false)
@@ -139,6 +153,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
       setNeighborFeed(ctx.yardData.neighborFeed)
       setMyPosts(ctx.yardData.myPosts)
       setBookmarks(ctx.bookmarks)
+      setDiscoveries(mapOpportunities(ctx.opportunities))
       setLoading(false)
 
       // 빈집 처리
@@ -169,6 +184,25 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
       setOwnerReady(true)
     }
   }, [initialData, isServerComponent])
+
+  // 서버 데이터에 발견이 없으면 프록시로 한 번 조회 (비로그인은 빈 배열)
+  useEffect(() => {
+    if (!ownerReady || discoveries.length > 0) return
+    fetch('/api/corenull/opportunities')
+      .then((r) => r.json())
+      .then((d) => setDiscoveries(mapOpportunities(d.data)))
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownerReady])
+
+  const handleDiscoveryDismiss = useCallback((id: string) => {
+    setDiscoveries((prev) => prev.filter((d) => d.id !== id))
+    fetch('/api/corenull/opportunities', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ opportunity_id: id }),
+    }).catch(() => {})
+  }, [])
 
   // 클라이언트 폴백 로딩 (서버 데이터 없을 때만)
   const reload = useCallback(async (key: string, preferredHouseId?: string | null) => {
@@ -538,6 +572,8 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
             roomCount: rooms.length,
             neighborCount: acceptedCount,
           }}
+          discoveries={discoveries}
+          onDiscoveryDismiss={handleDiscoveryDismiss}
           recommended={recommended}
           onRecommendHouseClick={(houseId) => router.push(`/houses/${houseId}/yard`)}
           onAcceptedNeighborClick={(houseId) => router.push(`/houses/${houseId}/living`)}

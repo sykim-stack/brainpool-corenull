@@ -4,7 +4,18 @@
 // CoreNull은 opportunity를 받아서 자기 View에 맞게 힌트로 변환
 // CoreHub 로직 복사 금지 (Core Independence 준수)
 
-const COREHUB_URL = process.env.COREHUB_URL || 'https://brainpool-corehub.vercel.app'
+function coreHubBaseUrl() {
+  const raw = process.env.COREHUB_URL || process.env.COREHUB_API_URL || 'https://brainpool-corehub.vercel.app'
+  return raw.replace(/\/+$/, '').replace(/\/api\/corehub\/facts$/, '')
+}
+const COREHUB_URL = coreHubBaseUrl()
+
+async function sessionTokenFromCookies(): Promise<string> {
+  try {
+    const { cookies } = await import('next/headers')
+    return (await cookies()).get('corehub_session')?.value || ''
+  } catch { return '' }
+}
 
 /** CoreHub 기회 타입 (CoreNull 뷰 힌트용) */
 export interface CoreHubOpportunity {
@@ -22,19 +33,16 @@ export interface CoreHubOpportunity {
 
 /**
  * CoreHub opportunities 조회 (server-side)
- * CoreHub API가 owner_key 쿼리를 지원하면 공개 조회 가능
- * 현재는 Bearer 인증 필요 → core_users 매핑 없으면 빈 배열 반환 (CoreNull 단독 동작 보장)
- * CoreHub 쪽에서 owner_key 쿼리 지원 시 이 함수만 교체하면 됨
+ * corehub_session 쿠키 값을 Bearer로 전달한다. CoreHub가 매핑된
+ * owner_key 집합으로 스코프하므로 owner_key 쿼리는 보내지 않는다.
+ * 비로그인(쿠키 없음)이면 빈 배열 — CoreNull 단독 동작 보장.
  */
-export async function fetchCoreHubOpportunities(ownerKey: string): Promise<CoreHubOpportunity[]> {
-  // CoreHub opportunities API는 현재 Bearer 인증 필요
-  // CoreNull은 localStorage owner_key만 있음 → 매핑 테이블(core_users) 없음
-  // 임시: 빈 배열 반환하여 CoreNull 단독 동작 보장
-  // CoreHub 쪽에서 owner_key 쿼리 지원 시 아래 주석 해제하고 사용
-  /*
+export async function fetchCoreHubOpportunities(_ownerKey?: string): Promise<CoreHubOpportunity[]> {
+  const token = await sessionTokenFromCookies()
+  if (!token) return []
   try {
-    const res = await fetch(`${COREHUB_URL}/api/corehub/opportunities?owner_key=${ownerKey}`, {
-      headers: { Accept: 'application/json' },
+    const res = await fetch(`${COREHUB_URL}/api/corehub/opportunities`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       cache: 'no-store',
     })
     if (!res.ok) return []
@@ -43,9 +51,26 @@ export async function fetchCoreHubOpportunities(ownerKey: string): Promise<CoreH
   } catch {
     return []
   }
-  */
-  console.warn('[corehubAuthBridge] CoreHub opportunities requires Bearer auth; returning empty. CoreHub side needs owner_key query support.')
-  return []
+}
+
+/** 발견 카드 닫기 = CoreHub Opportunity 소비 처리 (읽음). */
+export async function consumeCoreHubOpportunity(id: string): Promise<boolean> {
+  const token = await sessionTokenFromCookies()
+  if (!token || !id) return false
+  try {
+    const res = await fetch(`${COREHUB_URL}/api/corehub/opportunities`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ opportunity_id: id, outcome: 'dismissed' }),
+      cache: 'no-store',
+    })
+    return res.ok
+  } catch {
+    return false
+  }
 }
 
 /**
