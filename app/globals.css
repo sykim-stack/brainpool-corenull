@@ -416,3 +416,19 @@ body {
   .cn-seed-illustration { animation: none; }
   .cn-seed-progress { transition: none; }
 }
+
+/* 나이테 성장: 안쪽부터 하나씩 그려지며 차오른다 (마당 생명감 4단계) */
+@keyframes cn-ring-grow {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.cn-ring-grow {
+  stroke-dasharray: 100;
+  /* 시작점을 위쪽(12시)으로 돌려 나이테가 자라는 방향을 맞춘다 */
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: cn-ring-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-ring-grow { animation: none; stroke-dashoffset: 0; }
+}

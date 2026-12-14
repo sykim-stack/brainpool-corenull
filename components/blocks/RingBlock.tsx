@@ -23,6 +23,10 @@ export interface RingDatum {
 
 export interface RingData {
   rings: RingDatum[]
+  /** 나이테가 차오를 전체 자리 수. 있으면 각 나이테 위치가 고정돼
+   *  성장할 때 안쪽부터 하나씩 차오르는 모습이 된다.
+   *  없으면 현재 나이테 수만큼 나눠 그린다 (기존 동작). */
+  maxRings?: number
 }
 
 export interface RingBlockProps {
@@ -45,8 +49,8 @@ export default function RingBlock({
   const center = size / 2
   const maxRadius = size / 2
   const minRadius = size * 0.28 // 중앙 아바타 자리 확보
-  const ringCount = Math.max(rings.length, 1)
-  const step = (maxRadius - minRadius) / ringCount
+  const slotCount = Math.max(data.maxRings ?? rings.length, 1)
+  const step = (maxRadius - minRadius) / slotCount
   // 정사각 + overflow hidden → 원. 자식이 커도 타원으로 찌그러지지 않음.
   const centerBox = Math.max(24, minRadius * 2 - 8)
 
@@ -58,12 +62,17 @@ export default function RingBlock({
         viewBox={`0 0 ${size} ${size}`}
         style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none' }}
       >
+        {rings.length === 0 && (
+          /* 아직 나이테가 없는 새 집: 중심의 씨앗 점만 */
+          <circle cx={center} cy={center} r={3} fill={color} opacity={0.45} />
+        )}
         {rings.map((ring, i) => {
-          const radius = minRadius + step * (i + 1)
+          const radius = minRadius + step * (ring.index + 1)
           const weight = Math.min(Math.max(ring.weight, 0), 1)
           return (
             <circle
               key={ring.index}
+              className="cn-ring-grow"
               cx={center}
               cy={center}
               r={radius}
@@ -71,6 +80,8 @@ export default function RingBlock({
               stroke={color}
               strokeWidth={2}
               opacity={0.15 + weight * 0.55}
+              pathLength={100}
+              style={{ animationDelay: `${i * 180}ms` }}
             />
           )
         })}

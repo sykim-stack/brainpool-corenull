@@ -14,7 +14,7 @@ import YardHouseHandles from '@/components/corenull/YardHouseHandles'
 import DoorplateEditModal from '@/components/corenull/DoorplateEditModal'
 import HouseCreateForm from '@/components/corenull/HouseCreateForm'
 import { PostBlockData } from '@/components/blocks/PostBlock'
-import { RingData } from '@/components/blocks/RingBlock'
+import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import { createYardSampleView } from '@/lib/livingSamples'
 import { setActiveHouseId } from '@/lib/activeHouse'
@@ -75,15 +75,6 @@ function formatSince(iso: string) {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} 부터`
 }
 
-function buildRingData(roomCount: number, neighborCount: number): RingData {
-  return {
-    rings: [
-      { index: 0, weight: Math.min(1, 0.3 + roomCount * 0.12) },
-      { index: 1, weight: Math.min(1, 0.2 + neighborCount * 0.1) },
-      { index: 2, weight: 0.25 },
-    ],
-  }
-}
 
 function getRoomStatusLabel(rm: any): string {
   const parts: string[] = []
@@ -550,7 +541,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
               />
             ) : undefined
           }
-          ring={buildRingData(rooms.length, acceptedCount)}
+          ring={buildHouseRingData({ createdAt: house?.created_at, roomCount: rooms.length, neighborCount: acceptedCount })}
           avatar={
             houseAvatarUrl(house) ? (
               <img

@@ -8,7 +8,7 @@ import LivingBlock from '@/components/blocks/LivingBlock'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import { PostBlockData } from '@/components/blocks/PostBlock'
 import { NeighborChip, NeighborRoomSlot } from '@/components/blocks/NeighborContentBlock'
-import { RingData } from '@/components/blocks/RingBlock'
+import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 
 const LANG_FLAG: Record<string, string> = {
@@ -31,15 +31,6 @@ function roomStatusLabel(rm: any): string {
   return parts.filter((v, i, a) => a.indexOf(v) === i).join(' · ') || '방'
 }
 
-function buildRingData(roomCount: number): RingData {
-  return {
-    rings: [
-      { index: 0, weight: Math.min(roomCount / 6, 1) },
-      { index: 1, weight: 0.45 },
-      { index: 2, weight: 0.5 },
-    ],
-  }
-}
 
 function formatSince(iso?: string) {
   if (!iso) return undefined
@@ -312,7 +303,7 @@ export default function LivingClient({ initialData }: LivingClientProps) {
       <LivingBlock
         loading={loading}
         background={houseHeroBackground(house, 'living')}
-        ring={buildRingData(roomCount)}
+        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount })}
         avatar={
           houseAvatarUrl(house) ? (
             <img

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import PostBlock, { PostBlockData } from '@/components/blocks/PostBlock'
 import RingBlock, { RingData } from './RingBlock'
 import { roomCorridorCoverUrl } from '@/lib/corridorImages'
+import { buildHouseRingData } from '@/lib/houseRings'
 
 export interface NeighborRoomSlot {
   roomId: string
@@ -47,13 +48,6 @@ const COVER_GRADIENT: Record<string, string> = {
   invite: 'linear-gradient(135deg, #5C4A35 0%, #8A6F52 60%, #D8C4A8 100%)',
 }
 
-const DEFAULT_RING: RingData = {
-  rings: [
-    { index: 0, weight: 0.6 },
-    { index: 1, weight: 0.4 },
-    { index: 2, weight: 0.25 },
-  ],
-}
 
 
 /** 창문 불 단계: 공개방 최신 글 시각 기준.
@@ -223,7 +217,7 @@ export default function NeighborContentBlock({
               {!isLivingCorridor && (
                 <div style={styles.profileCenter}>
                   <RingBlock
-                    data={current?.ring || DEFAULT_RING}
+                    data={current?.ring || buildHouseRingData({ roomCount: current?.rooms?.length ?? 0 })}
                     size={128}
                     centerContent={
                       current?.avatarUrl ? (
