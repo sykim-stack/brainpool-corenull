@@ -31,8 +31,6 @@ export interface NeighborContentBlockProps {
   neighbors: NeighborChip[]
   onNeighborClick: (houseId: string) => void
   showNeighborSelector?: boolean
-  /** 이웃 히어로 스트립 클릭 동작: select=슬라이드 선택(광장), visit=그 집 골목으로 이동(마당) */
-  neighborSelectorAction?: 'select' | 'visit'
   onPostClick?: (postId: string, roomId?: string) => void
   onApplyNeighbor?: (houseId: string) => void
   applyLoadingHouseId?: string | null
@@ -79,7 +77,6 @@ export default function NeighborContentBlock({
   neighbors,
   onNeighborClick,
   showNeighborSelector = false,
-  neighborSelectorAction = 'select',
   onPostClick,
   onApplyNeighbor,
   applyLoadingHouseId = null,
@@ -448,23 +445,19 @@ export default function NeighborContentBlock({
           {showNeighborSelector && neighbors.length > 1 && (
             <div
               style={styles.neighborSelector}
-              aria-label={neighborSelectorAction === 'visit' ? '추천 이웃 집으로 이동' : '골목 이웃 선택'}
+              aria-label="추천 이웃 골목 선택"
             >
               {neighbors.map((neighbor, index) => {
-                const visit = neighborSelectorAction === 'visit'
                 const light = windowLightLevel(neighbor)
                 return (
                   <button
                     key={neighbor.neighborId}
                     type="button"
                     className="cn-neighbor-hero"
-                    aria-label={visit ? `${neighbor.title} 집 골목으로 이동` : neighbor.title}
-                    aria-pressed={visit ? undefined : index === neighborIdx}
+                    aria-label={`${neighbor.title} 골목으로 이동`}
+                    aria-pressed={index === neighborIdx}
                     style={styles.selectorItem}
-                    onClick={() => {
-                      if (visit) onNeighborClick(neighbor.houseId)
-                      else setNeighborIdx(index)
-                    }}
+                    onClick={() => setNeighborIdx(index)}
                   >
                     <span
                       style={{
