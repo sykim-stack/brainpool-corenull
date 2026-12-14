@@ -7,6 +7,7 @@ import MyContentBlock from './MyContentBlock'
 import NeighborContentBlock, { NeighborChip } from './NeighborContentBlock'
 import { RingData } from './RingBlock'
 import { PostBlockData } from './PostBlock'
+import SeedGrowthBlock, { SeedRoomInfo } from './SeedGrowthBlock'
 
 export interface DiscoveryItem {
   id: string
@@ -56,6 +57,9 @@ export interface YardBlockProps {
   onInterestClick?: (postId: string, roomId?: string) => void
   enableInlineComment?: boolean
   ownerKey?: string
+  seedRooms?: SeedRoomInfo[]
+  onSeedRoomClick?: (roomId: string) => void
+  onWriteClick?: () => void
   onInterestGoLibrary?: () => void
 }
 
@@ -111,6 +115,9 @@ export default function YardBlock({
   onInterestClick,
   enableInlineComment = false,
   ownerKey,
+  seedRooms = [],
+  onSeedRoomClick,
+  onWriteClick,
   onInterestGoLibrary,
 }: YardBlockProps) {
   if (loading) {
@@ -191,6 +198,10 @@ export default function YardBlock({
         </section>
       )}
 
+      {!visitorMode && seedRooms.length > 0 && (
+        <SeedGrowthBlock seedRooms={seedRooms} onRoomClick={onSeedRoomClick} />
+      )}
+
       <NeighborContentBlock
         tier="public"
         mode={alleyMode}
@@ -199,9 +210,11 @@ export default function YardBlock({
         onApplyNeighbor={visitorMode ? undefined : onApplyNeighbor}
         applyLoadingHouseId={applyLoadingHouseId}
         onPostClick={onPostClick}
+        emptyCtaLabel={!visitorMode && onWriteClick ? '첫 씨앗 심기' : undefined}
+        onEmptyCta={!visitorMode ? onWriteClick : undefined}
       />
 
-      {!visitorMode && (
+      {!visitorMode && relations.length > 0 && (
         <section style={styles.relationSection}>
           <div style={styles.relationHeader}>
             <div style={styles.relationTitle}>관계</div>
@@ -212,7 +225,9 @@ export default function YardBlock({
             )}
           </div>
           {acceptedRelations.length === 0 ? (
-            <div style={styles.relationEmpty}>아직 이웃이 없어요</div>
+            <div style={styles.relationPending}>
+              이웃 신청 {relations.length}건이 오가고 있어요
+            </div>
           ) : (
             <div style={styles.relAvatarRow}>
               {acceptedRelations.map((row) => (
@@ -259,6 +274,8 @@ export default function YardBlock({
           enableInlineComment={enableInlineComment}
           ownerKey={ownerKey}
           emptyLabel="아직 이야기가 없어요"
+          emptySeedCtaLabel={onWriteClick ? '첫 이야기를 심어보세요' : undefined}
+          onEmptySeedCta={onWriteClick}
         />
       )}
 
@@ -303,9 +320,8 @@ const styles: Record<string, React.CSSProperties> = {
     fontFamily: "'Noto Serif KR', serif", fontSize: 15, fontWeight: 600, color: '#2C1810',
   },
   relationMore: { border: 'none', background: 'none', color: '#9A8470', fontSize: 12, cursor: 'pointer' },
-  relationEmpty: {
-    fontSize: 13, color: '#9A8470', padding: '16px', textAlign: 'center',
-    background: '#FEFCF8', borderRadius: 12, border: '1px dashed rgba(92,61,46,0.12)',
+  relationPending: {
+    fontSize: 12, color: '#9A8470', padding: '4px 2px',
   },
   relAvatarRow: {
     display: 'flex',

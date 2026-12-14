@@ -23,6 +23,8 @@ export interface MyContentBlockProps {
   enableInlineComment?: boolean
   ownerKey?: string
   showHouseName?: boolean
+  emptySeedCtaLabel?: string
+  onEmptySeedCta?: () => void
 }
 
 export default function MyContentBlock({
@@ -40,6 +42,8 @@ export default function MyContentBlock({
   enableInlineComment = false,
   ownerKey,
   showHouseName = true,
+  emptySeedCtaLabel,
+  onEmptySeedCta,
 }: MyContentBlockProps) {
   const [page, setPage] = useState(0)
   const [wide, setWide] = useState(false)
@@ -131,7 +135,29 @@ export default function MyContentBlock({
       </div>
 
       {source.length === 0 ? (
-        <div style={styles.empty}>{emptyLabel}</div>
+        emptySeedCtaLabel && onEmptySeedCta ? (
+          <div className="cn-empty-seed">
+            <svg
+              className="cn-seed-illustration"
+              data-stage="seed"
+              width="72"
+              height="62"
+              viewBox="0 0 64 56"
+              aria-hidden="true"
+            >
+              <ellipse cx="32" cy="50" rx="24" ry="5" fill="#8A6F52" opacity="0.55" />
+              <ellipse cx="32" cy="48" rx="17" ry="4" fill="#5C4A35" opacity="0.7" />
+              <ellipse cx="32" cy="44" rx="5" ry="6.5" fill="#C17F3C" />
+              <path d="M32 38 q1.5 -3 4 -4" stroke="#7A8C6E" strokeWidth="2" fill="none" strokeLinecap="round" />
+            </svg>
+            <div style={styles.emptySeedText}>{emptyLabel}</div>
+            <button type="button" style={styles.emptySeedCta} onClick={onEmptySeedCta}>
+              🌱 {emptySeedCtaLabel}
+            </button>
+          </div>
+        ) : (
+          <div style={styles.empty}>{emptyLabel}</div>
+        )
       ) : isBrick ? (
         <div
           style={styles.brickStage}
@@ -310,6 +336,18 @@ const styles: Record<string, React.CSSProperties> = {
     background: '#FEFCF8',
     borderRadius: 14,
     border: '1px dashed rgba(92,61,46,0.15)',
+  },
+  emptySeedText: { fontSize: 13, color: '#5C4A35' },
+  emptySeedCta: {
+    padding: '9px 18px',
+    borderRadius: 999,
+    border: '1px solid rgba(74,124,63,0.35)',
+    background: '#FEFCF8',
+    color: '#2C4A28',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    boxShadow: '0 2px 8px rgba(44,24,16,0.08)',
   },
   brickStage: { position: 'relative', touchAction: 'pan-y' },
 }

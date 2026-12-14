@@ -35,6 +35,8 @@ export interface NeighborContentBlockProps {
   applyLoadingHouseId?: string | null
   roomsPerPage?: 1 | 2
   emptyLabel?: string
+  emptyCtaLabel?: string
+  onEmptyCta?: () => void
   /** 거실 전용: 방 이름 · 썸네일 · Ring 없이 복도 이미지만 */
   showRoomThumbnails?: boolean
 }
@@ -86,6 +88,8 @@ export default function NeighborContentBlock({
   applyLoadingHouseId = null,
   roomsPerPage = 2,
   emptyLabel,
+  emptyCtaLabel,
+  onEmptyCta,
   showRoomThumbnails = false,
 }: NeighborContentBlockProps) {
   const [neighborIdx, setNeighborIdx] = useState(0)
@@ -354,9 +358,26 @@ export default function NeighborContentBlock({
       </div>
 
       {neighbors.length === 0 || (navigateRooms && rooms.length === 0 && neighbors.length > 0) ? (
-        <div style={styles.empty}>{emptyText}</div>
-      ) : neighbors.length === 0 ? (
-        <div style={styles.empty}>{emptyText}</div>
+        tier === 'public' && mode === 'recommend' ? (
+          <div className="cn-empty-alley">
+            <div className="cn-empty-alley-houses" aria-hidden="true">
+              <span className="cn-empty-house" />
+              <span className="cn-empty-house cn-empty-house-tall" />
+              <span className="cn-empty-house" />
+            </div>
+            <div style={styles.emptyAlleyText}>아직 이웃집이 없어요</div>
+            <div style={styles.emptyAlleySub}>
+              골목은 비어 있지만, 내 마당에 첫 씨앗을 심으면 이야기가 시작돼요
+            </div>
+            {emptyCtaLabel && onEmptyCta && (
+              <button type="button" style={styles.emptyCta} onClick={onEmptyCta}>
+                🌱 {emptyCtaLabel}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div style={styles.empty}>{emptyText}</div>
+        )
       ) : (
         <div style={styles.stage}>
           {showArrows && (
@@ -458,6 +479,20 @@ const styles: Record<string, React.CSSProperties> = {
   empty: {
     textAlign: 'center', padding: '24px 16px', fontSize: 13, color: '#9A8470',
     background: '#FEFCF8', borderRadius: 14, border: '1px dashed rgba(92,61,46,0.15)',
+  },
+  emptyAlleyText: {
+    position: 'relative', zIndex: 1, fontSize: 14, fontWeight: 600, color: '#2C1810',
+  },
+  emptyAlleySub: {
+    position: 'relative', zIndex: 1, fontSize: 12, color: '#5C4A35',
+    lineHeight: 1.6, maxWidth: 320,
+  },
+  emptyCta: {
+    position: 'relative', zIndex: 1, marginTop: 4, padding: '9px 18px',
+    borderRadius: 999, border: '1px solid rgba(74,124,63,0.35)',
+    background: 'rgba(254,252,248,0.92)', color: '#2C4A28',
+    fontSize: 13, fontWeight: 600, cursor: 'pointer',
+    boxShadow: '0 2px 8px rgba(44,24,16,0.10)',
   },
   stage: { position: 'relative' },
   edgeArrow: {
