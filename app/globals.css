@@ -261,26 +261,36 @@ body {
   animation: cn-discovery-out 0.3s ease-in both;
   pointer-events: none;
 }
-.cn-hero-tint {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+/* 시간대 효과의 주 무대는 상단 이미지가 아니라 문패(연한 금색) 영역이다.
+   어두운 글자가 읽히도록 모든 시간대를 밝은 톤으로 유지한다. */
+.cn-doorplate-time {
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,244,200,0.55) 0%, rgba(255,244,200,0) 70%),
+    linear-gradient(180deg, #FEF9F0 0%, #F8EFD8 55%, #F3E6C8 100%);
   transition: background 1.2s ease;
 }
-.cn-hero-tint[data-time="morning"] {
-  background: linear-gradient(180deg, rgba(255,183,120,0.22) 0%, rgba(255,220,170,0.05) 55%, rgba(255,190,130,0.12) 100%);
+.cn-doorplate-time[data-time="morning"] {
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,205,150,0.75) 0%, rgba(255,205,150,0) 70%),
+    linear-gradient(180deg, #FFF6E9 0%, #FBE3C2 55%, #F4D3A6 100%);
 }
-.cn-hero-tint[data-time="day"] {
-  background: linear-gradient(180deg, rgba(255,246,200,0.10) 0%, rgba(255,246,200,0) 55%, rgba(255,240,190,0.05) 100%);
+.cn-doorplate-time[data-time="day"] {
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,248,205,0.65) 0%, rgba(255,248,205,0) 70%),
+    linear-gradient(180deg, #FEF9F0 0%, #F8EFD8 55%, #F3E6C8 100%);
 }
-.cn-hero-tint[data-time="evening"] {
-  background: linear-gradient(180deg, rgba(255,130,90,0.24) 0%, rgba(200,110,110,0.10) 55%, rgba(120,70,120,0.14) 100%);
+.cn-doorplate-time[data-time="evening"] {
+  background:
+    radial-gradient(ellipse 75% 95% at 50% 0%, rgba(255,170,120,0.70) 0%, rgba(255,170,120,0) 72%),
+    linear-gradient(180deg, #FFF0E4 0%, #F6D9BE 55%, #EDBEA6 100%);
 }
-.cn-hero-tint[data-time="night"] {
-  background: linear-gradient(180deg, rgba(20,30,70,0.38) 0%, rgba(25,35,80,0.26) 55%, rgba(30,40,90,0.22) 100%);
+.cn-doorplate-time[data-time="night"] {
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(190,200,240,0.55) 0%, rgba(190,200,240,0) 70%),
+    linear-gradient(180deg, #F0EAF4 0%, #E1D9EC 55%, #D2C9E2 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .cn-discovery-card,
   .cn-discovery-card-closing { animation: none; }
-  .cn-hero-tint { transition: none; }
+  .cn-doorplate-time { transition: none; }
 }
