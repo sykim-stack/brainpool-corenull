@@ -594,6 +594,16 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
           onInterestClick={handleInterest}
           enableInlineComment
           ownerKey={ownerKey}
+          seedRooms={rooms
+            .filter((rm: any) => rm.seed_mode || rm.room_type === 'seed')
+            .map((rm: any) => ({
+              id: rm.id,
+              roomName: rm.room_name,
+              bloomDate: rm.bloom_date,
+              createdAt: rm.created_at,
+            }))}
+          onSeedRoomClick={(roomId) => router.push(`/rooms/${roomId}`)}
+          onWriteClick={() => router.push('/write')}
           onInterestGoLibrary={() => router.push('/me/library')}
         />
       </div>

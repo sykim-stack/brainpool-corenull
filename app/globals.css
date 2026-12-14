@@ -345,3 +345,74 @@ body {
   .cn-alley-track { transition: none; }
   .cn-window-light[data-level="bright"] { animation: none; }
 }
+
+/* 씨앗 성장 + 빈 공간 (마당 생명감 3단계) */
+@keyframes cn-seed-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+.cn-seed-illustration {
+  transform-origin: 50% 92%;
+  animation: cn-seed-sway 3.6s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.cn-seed-progress {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7A8C6E, #4A7C3F);
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 빈 골목: 안개 낀 골목 풍경. 집 실루엣은 아래에서 위로 옅어진다. */
+.cn-empty-alley {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 34px 16px 28px;
+  border-radius: 14px;
+  border: 1px solid rgba(92,61,46,0.10);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(255,243,196,0.55) 0%, rgba(255,243,196,0) 70%),
+    linear-gradient(180deg, #E9EDE4 0%, #F3EFE2 55%, #F8EFD8 100%);
+}
+.cn-empty-alley-houses {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 26px;
+  pointer-events: none;
+}
+.cn-empty-house {
+  width: 54px;
+  height: 64px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, rgba(122,140,110,0.10) 0%, rgba(74,82,64,0.34) 100%);
+  clip-path: polygon(50% 0, 100% 22%, 100% 100%, 0 100%, 0 22%);
+}
+.cn-empty-house-tall { height: 88px; width: 64px; opacity: 0.8; }
+/* 빈 내 방: 씨앗을 심을 흙자리 */
+.cn-empty-seed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 30px 16px 26px;
+  border-radius: 14px;
+  border: 1px solid rgba(74,124,63,0.18);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 100%, rgba(255,243,196,0.5) 0%, rgba(255,243,196,0) 70%),
+    linear-gradient(180deg, #FEFCF8 0%, #F6F1E2 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-seed-illustration { animation: none; }
+  .cn-seed-progress { transition: none; }
+}
