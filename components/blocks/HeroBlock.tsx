@@ -295,7 +295,7 @@ function WeatherParticles({
                 ? { height: p.size }
                 : { width: p.size, height: p.size }),
               '--cn-drift': `${p.drift}px`,
-            } as React.CSSProperties
+            } as unknown as React.CSSProperties
           }
         />
       ))}
