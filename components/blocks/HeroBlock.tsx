@@ -80,17 +80,20 @@ export default function HeroBlock({
 
   return (
     <div style={styles.wrapper}>
+      {/* 배경 히어로는 커버와 문패를 하나의 연속된 면으로 덮는다.
+          문패는 이 배경 위에 얹힌 반투명 층이라 배경이 살며시 비친다. */}
       <div
-        className="bleed-full"
+        aria-hidden
         style={{
-          ...styles.background,
+          ...styles.heroBackgroundLayer,
           backgroundImage: background.imageUrl
             ? `url(${background.imageUrl})`
             : background.gradient || DEFAULT_GRADIENT,
           backgroundSize: imagePosition.scale === 1 ? 'cover' : `${imagePosition.scale * 100}%`,
           backgroundPosition: `${imagePosition.x ?? 50}% ${imagePosition.y ?? 50}%`,
         }}
-      >
+      />
+      <div className="bleed-full" style={styles.background}>
         <div style={styles.backgroundShade} />
         <div
           style={{
@@ -120,17 +123,6 @@ export default function HeroBlock({
       </div>
 
       <div className="bleed-full" style={styles.doorplate}>
-        {background.imageUrl && (
-          <div
-            aria-hidden
-            style={{
-              ...styles.doorplatePhoto,
-              backgroundImage: `url(${background.imageUrl})`,
-              backgroundSize: imagePosition.scale === 1 ? 'cover' : `${imagePosition.scale * 100}%`,
-              backgroundPosition: `${imagePosition.x ?? 50}% ${imagePosition.y ?? 50}%`,
-            }}
-          />
-        )}
         <div aria-hidden className="cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplateTint} />
         <div style={styles.doorplateInner}>
           {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
@@ -165,6 +157,19 @@ function formatCount(n: number | undefined | null, label: string) {
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     position: 'relative',
+    isolation: 'isolate',
+  },
+  /* 커버+문패 전체를 덮는 단일 배경 레이어. 위치·크기가 하나로 계산돼
+     경계에서 이미지가 끊기지 않고 문패 뒤까지 그대로 이어진다. */
+  heroBackgroundLayer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: '100vw',
+    left: '50%',
+    marginLeft: '-50vw',
+    zIndex: 0,
+    pointerEvents: 'none',
   },
   background: {
     height: BG_HEIGHT,
@@ -174,6 +179,7 @@ const styles: Record<string, React.CSSProperties> = {
     position: 'relative',
     overflow: 'hidden',
     isolation: 'isolate',
+    zIndex: 1,
   },
   backgroundShade: {
     position: 'absolute',
@@ -227,21 +233,15 @@ const styles: Record<string, React.CSSProperties> = {
     borderBottom: '1px solid rgba(193,127,60,0.18)',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.55)',
   },
-  /* 커버 이미지를 문패 배경으로 연장해 경계를 흐린다. 반투명 틴트 아래에서 살짝 비친다. */
-  doorplatePhoto: {
-    position: 'absolute',
-    inset: -28,
-    zIndex: 0,
-    filter: 'blur(20px) saturate(1.05)',
-    transform: 'scale(1.08)',
-    opacity: 0.6,
-    pointerEvents: 'none',
-  },
+  /* 문패 틴트: 배경 히어로 위에 얹힌 약간 투명한 층.
+     약한 블러로 배경 형태는 은은히 읽히고, 시간대 색은 globals.css가 담당한다. */
   doorplateTint: {
     position: 'absolute',
     inset: 0,
     zIndex: 0,
     pointerEvents: 'none',
+    backdropFilter: 'blur(5px) saturate(1.05)',
+    WebkitBackdropFilter: 'blur(5px) saturate(1.05)',
   },
   doorplateInner: {
     position: 'relative',
@@ -255,29 +255,32 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 3,
   },
-  flag: { fontSize: 12, color: '#9A8470' },
+  flag: { fontSize: 12, color: '#7A6650', textShadow: '0 1px 8px rgba(255,248,235,0.8)' },
   title: {
     fontFamily: "'Noto Serif KR', serif",
     fontSize: 20,
     fontWeight: 600,
     color: '#1C1208',
+    textShadow: '0 1px 10px rgba(255,248,235,0.85), 0 0 2px rgba(255,248,235,0.7)',
   },
   description: {
     fontSize: 13,
-    color: '#5C4A35',
+    color: '#4A3826',
     lineHeight: 1.4,
+    textShadow: '0 1px 8px rgba(255,248,235,0.85)',
   },
   stats: {
     fontSize: 12,
-    color: '#9A8470',
+    color: '#6E5942',
     marginTop: 2,
+    textShadow: '0 1px 8px rgba(255,248,235,0.85)',
   },
   cta: {
     marginTop: 6,
     padding: '8px 20px',
     borderRadius: 20,
     border: '1px solid rgba(193,127,60,0.35)',
-    background: 'rgba(193,127,60,0.1)',
+    background: 'rgba(255,250,240,0.55)',
     color: '#8B5A2B',
     fontSize: 13,
     fontWeight: 500,
