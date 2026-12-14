@@ -261,34 +261,34 @@ body {
   animation: cn-discovery-out 0.3s ease-in both;
   pointer-events: none;
 }
-/* 문패는 전체 히어로 배경 위에 얹힌 약간 투명한 층이다.
-   위쪽은 더 투명해 배경이 살며시 비치고, 아래쪽은 글자 가독성을 위해
-   조금 더 진하게 유지한다. 모든 시간대를 밝은 톤으로 유지한다. */
+/* 문패 카드는 전체 히어로 배경 위에 얹힌 반투명 사각형이다.
+   배경이 살짝만 비치도록 알파를 0.58~0.80으로 유지해 카드 경계와
+   글자 가독성을 확보한다. 모든 시간대를 밝은 톤으로 유지한다. */
 .cn-doorplate-time {
   background:
-    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,244,200,0.34) 0%, rgba(255,244,200,0) 70%),
-    linear-gradient(180deg, rgba(254,249,240,0.40) 0%, rgba(248,239,216,0.54) 55%, rgba(243,230,200,0.70) 100%);
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,244,200,0.30) 0%, rgba(255,244,200,0) 70%),
+    linear-gradient(180deg, rgba(254,249,240,0.58) 0%, rgba(248,239,216,0.68) 55%, rgba(243,230,200,0.80) 100%);
   transition: background 1.2s ease;
 }
 .cn-doorplate-time[data-time="morning"] {
   background:
-    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,205,150,0.45) 0%, rgba(255,205,150,0) 70%),
-    linear-gradient(180deg, rgba(255,246,233,0.40) 0%, rgba(251,227,194,0.54) 55%, rgba(244,211,166,0.70) 100%);
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,205,150,0.36) 0%, rgba(255,205,150,0) 70%),
+    linear-gradient(180deg, rgba(255,246,233,0.58) 0%, rgba(251,227,194,0.68) 55%, rgba(244,211,166,0.80) 100%);
 }
 .cn-doorplate-time[data-time="day"] {
   background:
-    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,248,205,0.40) 0%, rgba(255,248,205,0) 70%),
-    linear-gradient(180deg, rgba(254,249,240,0.40) 0%, rgba(248,239,216,0.54) 55%, rgba(243,230,200,0.70) 100%);
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(255,248,205,0.32) 0%, rgba(255,248,205,0) 70%),
+    linear-gradient(180deg, rgba(254,249,240,0.58) 0%, rgba(248,239,216,0.68) 55%, rgba(243,230,200,0.80) 100%);
 }
 .cn-doorplate-time[data-time="evening"] {
   background:
-    radial-gradient(ellipse 75% 95% at 50% 0%, rgba(255,170,120,0.42) 0%, rgba(255,170,120,0) 72%),
-    linear-gradient(180deg, rgba(255,240,228,0.40) 0%, rgba(246,217,190,0.54) 55%, rgba(237,190,166,0.70) 100%);
+    radial-gradient(ellipse 75% 95% at 50% 0%, rgba(255,170,120,0.34) 0%, rgba(255,170,120,0) 72%),
+    linear-gradient(180deg, rgba(255,240,228,0.58) 0%, rgba(246,217,190,0.68) 55%, rgba(237,190,166,0.80) 100%);
 }
 .cn-doorplate-time[data-time="night"] {
   background:
-    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(190,200,240,0.34) 0%, rgba(190,200,240,0) 70%),
-    linear-gradient(180deg, rgba(240,234,244,0.40) 0%, rgba(225,217,236,0.54) 55%, rgba(210,201,226,0.70) 100%);
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(190,200,240,0.28) 0%, rgba(190,200,240,0) 70%),
+    linear-gradient(180deg, rgba(240,234,244,0.58) 0%, rgba(225,217,236,0.68) 55%, rgba(210,201,226,0.80) 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .cn-discovery-card,
