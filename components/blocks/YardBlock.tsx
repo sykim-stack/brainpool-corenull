@@ -206,6 +206,8 @@ export default function YardBlock({
         tier="public"
         mode={alleyMode}
         neighbors={recommended}
+        showNeighborSelector
+        neighborSelectorAction="visit"
         onNeighborClick={(id) => onRecommendHouseClick?.(id)}
         onApplyNeighbor={visitorMode ? undefined : onApplyNeighbor}
         applyLoadingHouseId={applyLoadingHouseId}

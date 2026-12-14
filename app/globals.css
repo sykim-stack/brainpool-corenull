@@ -433,3 +433,24 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cn-ring-grow { animation: none; stroke-dashoffset: 0; }
 }
+
+/* 골목 추천 이웃 히어로 클릭 이동 + 커버 방문 버튼 */
+.cn-cover-visit { -webkit-tap-highlight-color: transparent; }
+.cn-cover-visit:focus-visible {
+  outline: 3px solid rgba(193,127,60,0.85);
+  outline-offset: -3px;
+}
+.cn-neighbor-hero { -webkit-tap-highlight-color: transparent; border-radius: 12px; }
+.cn-neighbor-hero:hover > span:first-child,
+.cn-neighbor-hero:focus-visible > span:first-child {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(44,24,16,0.18);
+}
+.cn-neighbor-hero:focus-visible {
+  outline: 3px solid rgba(193,127,60,0.85);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-neighbor-hero:hover > span:first-child,
+  .cn-neighbor-hero:focus-visible > span:first-child { transform: none; }
+}

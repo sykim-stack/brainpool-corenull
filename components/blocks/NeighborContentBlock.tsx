@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import PostBlock, { PostBlockData } from '@/components/blocks/PostBlock'
 import RingBlock, { RingData } from './RingBlock'
 import { roomCorridorCoverUrl } from '@/lib/corridorImages'
@@ -31,6 +31,8 @@ export interface NeighborContentBlockProps {
   neighbors: NeighborChip[]
   onNeighborClick: (houseId: string) => void
   showNeighborSelector?: boolean
+  /** 이웃 히어로 스트립 클릭 동작: select=슬라이드 선택(광장), visit=그 집 골목으로 이동(마당) */
+  neighborSelectorAction?: 'select' | 'visit'
   onPostClick?: (postId: string, roomId?: string) => void
   onApplyNeighbor?: (houseId: string) => void
   applyLoadingHouseId?: string | null
@@ -77,6 +79,7 @@ export default function NeighborContentBlock({
   neighbors,
   onNeighborClick,
   showNeighborSelector = false,
+  neighborSelectorAction = 'select',
   onPostClick,
   onApplyNeighbor,
   applyLoadingHouseId = null,
@@ -89,6 +92,8 @@ export default function NeighborContentBlock({
   const [neighborIdx, setNeighborIdx] = useState(0)
   const [roomIdx, setRoomIdx] = useState(0)
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
+  // 스와이프로 골목을 넘긴 직후 따라오는 click이 집 이동으로 오작동하지 않게 막는다
+  const swipeSuppressUntilRef = useRef(0)
 
   useEffect(() => {
     if (neighborIdx >= neighbors.length) setNeighborIdx(Math.max(0, neighbors.length - 1))
@@ -136,7 +141,10 @@ export default function NeighborContentBlock({
     if (touchStartX === null) return
     const delta = (event.changedTouches[0]?.clientX || touchStartX) - touchStartX
     setTouchStartX(null)
-    if (Math.abs(delta) > 40) go(delta < 0 ? 1 : -1)
+    if (Math.abs(delta) > 40) {
+      swipeSuppressUntilRef.current = Date.now() + 400
+      go(delta < 0 ? 1 : -1)
+    }
   }
 
   const title =
@@ -182,7 +190,21 @@ export default function NeighborContentBlock({
         ? rooms[activeRoomIndex]?.coverUrl || roomCorridorCoverUrl(activeRoomIndex)
         : current?.coverUrl || null
     const lightLevel = windowLightLevel(current)
-    void isActive
+    const handleCoverClick = () => {
+      if (Date.now() < swipeSuppressUntilRef.current) return
+      if (isLivingCorridor && roomA?.roomId && postA && onPostClick) {
+        onPostClick(postA.id, roomA.roomId)
+      } else if (current) {
+        onNeighborClick(current.houseId)
+      }
+    }
+    const coverLabel = isLivingCorridor
+      ? roomA
+        ? `${roomA.roomName} 방 글 보기`
+        : '방 글 보기'
+      : current
+        ? `${current.title} 집 골목으로 이동`
+        : '이웃집으로 이동'
     return (
         <div
           className="cn-alley-row"
@@ -198,14 +220,15 @@ export default function NeighborContentBlock({
                   ? `center/cover no-repeat url(${resolvedCoverUrl})`
                   : COVER_GRADIENT[tier],
               }}
-              onClick={() => {
-                if (isLivingCorridor && roomA?.roomId && postA && onPostClick) {
-                  onPostClick(postA.id, roomA.roomId)
-                } else if (current) {
-                  onNeighborClick(current.houseId)
-                }
-              }}
             >
+              <button
+                type="button"
+                className="cn-cover-visit"
+                style={styles.coverVisit}
+                aria-label={coverLabel}
+                tabIndex={isActive ? 0 : -1}
+                onClick={handleCoverClick}
+              />
               <div style={isLivingCorridor ? styles.corridorShade : styles.coverShade} />
               {!isLivingCorridor && (
                 <>
@@ -423,33 +446,62 @@ export default function NeighborContentBlock({
           )}
 
           {showNeighborSelector && neighbors.length > 1 && (
-            <div style={styles.neighborSelector} aria-label="골목 이웃 선택">
-              {neighbors.map((neighbor, index) => (
-                <button
-                  key={neighbor.neighborId}
-                  type="button"
-                  aria-label={neighbor.title}
-                  aria-pressed={index === neighborIdx}
-                  style={styles.selectorItem}
-                  onClick={() => setNeighborIdx(index)}
-                >
-                  <span
-                    style={{
-                      ...styles.selectorAvatar,
-                      ...(index === neighborIdx ? styles.selectorAvatarActive : {}),
+            <div
+              style={styles.neighborSelector}
+              aria-label={neighborSelectorAction === 'visit' ? '추천 이웃 집으로 이동' : '골목 이웃 선택'}
+            >
+              {neighbors.map((neighbor, index) => {
+                const visit = neighborSelectorAction === 'visit'
+                const light = windowLightLevel(neighbor)
+                return (
+                  <button
+                    key={neighbor.neighborId}
+                    type="button"
+                    className="cn-neighbor-hero"
+                    aria-label={visit ? `${neighbor.title} 집 골목으로 이동` : neighbor.title}
+                    aria-pressed={visit ? undefined : index === neighborIdx}
+                    style={styles.selectorItem}
+                    onClick={() => {
+                      if (visit) onNeighborClick(neighbor.houseId)
+                      else setNeighborIdx(index)
                     }}
                   >
-                    {neighbor.avatarUrl ? (
-                      <img src={neighbor.avatarUrl} alt="" style={styles.selectorImage} />
-                    ) : (
-                      neighbor.langFlag || '🏡'
-                    )}
-                  </span>
-                  <span style={{ ...styles.selectorName, ...(index === neighborIdx ? styles.selectorNameActive : {}) }}>
-                    {neighbor.title}
-                  </span>
-                </button>
-              ))}
+                    <span
+                      style={{
+                        ...styles.selectorHero,
+                        ...(index === neighborIdx ? styles.selectorHeroActive : {}),
+                        background: neighbor.coverUrl
+                          ? undefined
+                          : COVER_GRADIENT[tier],
+                      }}
+                    >
+                      {neighbor.coverUrl ? (
+                        <img src={neighbor.coverUrl} alt="" style={styles.selectorHeroImage} />
+                      ) : (
+                        <span style={styles.selectorHeroFlag}>{neighbor.langFlag || '🏡'}</span>
+                      )}
+                      {!isLivingCorridor && (
+                        <span
+                          className="cn-window-light"
+                          data-level={light}
+                          aria-hidden="true"
+                          style={{ top: 6, right: 6, width: 9, height: 9 }}
+                        />
+                      )}
+                      <span style={styles.selectorAvatarBadge}>
+                        {neighbor.avatarUrl ? (
+                          <img src={neighbor.avatarUrl} alt="" style={styles.selectorImage} />
+                        ) : (
+                          neighbor.langFlag || '🏡'
+                        )}
+                      </span>
+                    </span>
+                    <span style={{ ...styles.selectorName, ...(index === neighborIdx ? styles.selectorNameActive : {}) }}>
+                      {neighbor.title}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -616,6 +668,11 @@ const styles: Record<string, React.CSSProperties> = {
     boxShadow: '0 2px 12px rgba(44,24,16,0.06)',
     boxSizing: 'border-box',
   },
+  coverVisit: {
+    position: 'absolute', inset: 0, zIndex: 1, width: '100%', height: '100%',
+    border: 0, padding: 0, background: 'transparent', cursor: 'pointer',
+    borderRadius: 14,
+  },
   coverShade: {
     position: 'absolute', inset: 0,
     background: 'linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.42) 100%)',
@@ -629,6 +686,7 @@ const styles: Record<string, React.CSSProperties> = {
   profileCenter: {
     position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 8, zIndex: 1, padding: '8px 8px 40px',
+    pointerEvents: 'none',
   },
   avatarImg: {
     width: '100%',
@@ -702,8 +760,35 @@ const styles: Record<string, React.CSSProperties> = {
     WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
   },
   selectorItem: {
-    flex: '0 0 58px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
+    flex: '0 0 84px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
     border: 0, background: 'none', padding: 0, cursor: 'pointer',
+  },
+  selectorHero: {
+    position: 'relative', display: 'block', width: 84, height: 58,
+    borderRadius: 12, overflow: 'hidden',
+    border: '2px solid transparent',
+    boxShadow: '0 2px 8px rgba(44,24,16,0.10)',
+    transition: 'transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease',
+  },
+  selectorHeroActive: {
+    borderColor: '#C17F3C',
+    boxShadow: '0 0 0 2px rgba(193,127,60,0.35), 0 2px 8px rgba(44,24,16,0.14)',
+  },
+  selectorHeroImage: {
+    display: 'block', width: '100%', height: '100%', objectFit: 'cover',
+  },
+  selectorHeroFlag: {
+    display: 'flex', width: '100%', height: '100%',
+    alignItems: 'center', justifyContent: 'center', fontSize: 24,
+  },
+  selectorAvatarBadge: {
+    position: 'absolute', left: 6, bottom: 6, zIndex: 2,
+    width: 24, height: 24, borderRadius: '50%',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden', fontSize: 12,
+    background: 'linear-gradient(135deg, #4A5240, #C17F3C)',
+    border: '2px solid rgba(254,252,248,0.95)',
+    boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
   },
   selectorAvatar: {
     width: 44, height: 44, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -712,6 +797,6 @@ const styles: Record<string, React.CSSProperties> = {
   },
   selectorAvatarActive: { borderColor: '#2C1810', transform: 'scale(1.1)' },
   selectorImage: { width: '100%', height: '100%', objectFit: 'cover' },
-  selectorName: { maxWidth: 58, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 10, color: '#9A8470' },
+  selectorName: { maxWidth: 84, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 10, color: '#9A8470' },
   selectorNameActive: { color: '#2C1810', fontWeight: 600 },
 }
