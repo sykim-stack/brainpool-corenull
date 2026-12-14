@@ -119,7 +119,19 @@ export default function HeroBlock({
         </div>
       </div>
 
-      <div className="bleed-full cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplate}>
+      <div className="bleed-full" style={styles.doorplate}>
+        {background.imageUrl && (
+          <div
+            aria-hidden
+            style={{
+              ...styles.doorplatePhoto,
+              backgroundImage: `url(${background.imageUrl})`,
+              backgroundSize: imagePosition.scale === 1 ? 'cover' : `${imagePosition.scale * 100}%`,
+              backgroundPosition: `${imagePosition.x ?? 50}% ${imagePosition.y ?? 50}%`,
+            }}
+          />
+        )}
+        <div aria-hidden className="cn-doorplate-time" data-time={timeOfDay ?? undefined} style={styles.doorplateTint} />
         <div style={styles.doorplateInner}>
           {doorplate.langFlag && <div style={styles.flag}>{doorplate.langFlag}</div>}
           <div style={styles.title}>{doorplate.title}</div>
@@ -202,6 +214,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   doorplate: {
     position: 'relative',
+    overflow: 'hidden',
+    isolation: 'isolate',
     zIndex: 1,
     width: '100vw',
     left: '50%',
@@ -213,7 +227,25 @@ const styles: Record<string, React.CSSProperties> = {
     borderBottom: '1px solid rgba(193,127,60,0.18)',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.55)',
   },
+  /* 커버 이미지를 문패 배경으로 연장해 경계를 흐린다. 반투명 틴트 아래에서 살짝 비친다. */
+  doorplatePhoto: {
+    position: 'absolute',
+    inset: -28,
+    zIndex: 0,
+    filter: 'blur(20px) saturate(1.05)',
+    transform: 'scale(1.08)',
+    opacity: 0.6,
+    pointerEvents: 'none',
+  },
+  doorplateTint: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 0,
+    pointerEvents: 'none',
+  },
   doorplateInner: {
+    position: 'relative',
+    zIndex: 1,
     maxWidth: 960,
     margin: '0 auto',
     paddingLeft: 20,
