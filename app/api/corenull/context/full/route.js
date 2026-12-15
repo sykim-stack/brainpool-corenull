@@ -83,12 +83,14 @@ async function handleRequest(req, traceId, ownerKeys) {
       .select('*, corenull_rooms(*)')
       .in('owner_key', ownerKeys)
       .order('created_at', { ascending: false })
+      .limit(20)
 
     const { data: bookmarks } = await supabase
       .from('corenull_bookmarks')
       .select('*, corenull_rooms(id, room_name), messages(id, type, content, meta)')
       .in('owner_key', ownerKeys)
       .order('created_at', { ascending: false })
+      .limit(200)
 
     // 활성 집 선택 (seed_started_at 있는 집 우선)
     const myHouses = houses || []
@@ -111,6 +113,7 @@ async function handleRequest(req, traceId, ownerKeys) {
         .select('*, corenull_houses!corenull_neighbors_house_b_id_fkey(id, title, primary_language, avatar_url, yard_image_url)')
         .or(`house_a_id.eq.${activeHouse.id},house_b_id.eq.${activeHouse.id}`)
         .order('created_at', { ascending: false })
+        .limit(100)
 
       neighbors = (nbRows || []).map(n => {
         const isA = n.house_a_id === activeHouse.id
@@ -144,6 +147,7 @@ async function handleRequest(req, traceId, ownerKeys) {
           .in('type', ['post', 'fruit'])
           .not('meta', 'cs', '{"deleted":true}')
           .order('created_at', { ascending: false })
+          .limit(200)
 
         // 방별 최신 1개만 추출
         for (const p of posts || []) {
@@ -183,6 +187,7 @@ async function handleRequest(req, traceId, ownerKeys) {
           .in('house_id', acceptedNeighborHouses)
           .in('visibility', ['public', 'invite'])
           .order('created_at', { ascending: true })
+          .limit(50)
 
         const nbRoomIds = (nbRooms || []).slice(0, 10).map(r => r.id)
         if (nbRoomIds.length > 0) {
@@ -193,6 +198,7 @@ async function handleRequest(req, traceId, ownerKeys) {
             .in('type', ['post', 'fruit'])
             .not('meta', 'cs', '{"deleted":true}')
             .order('created_at', { ascending: false })
+            .limit(100)
 
           const nbPostsByRoom = {}
           for (const p of nbPosts || []) {
@@ -295,23 +301,29 @@ async function buildAlleyNeighborsOptimized(supabase, currentHouseId, neighbors)
   // 2. 이웃 부족 시 발견 집 채움
   if (accepted.length < ALLEY_NEIGHBOR_THRESHOLD && alley.length < ALLEY_MAX_SLOTS) {
     const need = ALLEY_MAX_SLOTS - alley.length
-    const { data: discoverHouses } = await supabase
-      .from('corenull_houses')
-      .select('id, title, primary_language, avatar_url, yard_image_url')
-      .neq('id', currentHouseId)
-      .order('created_at', { ascending: false })
-      .limit(40)
-
+    // 제외 대상(이미 관계 있는 집)을 먼저 구해 쿼리에서 빼고,
+    // 필요한 슬롯 수(need)만큼만 조회한다. (기존: 40집 조회)
     const excludedIds = new Set(haveIds)
-    // 이웃 관계 있는 집 제외
+    excludedIds.add(currentHouseId)
     const { data: rels } = await supabase
       .from('corenull_neighbors')
       .select('house_a_id, house_b_id')
       .or(`house_a_id.eq.${currentHouseId},house_b_id.eq.${currentHouseId}`)
+      .limit(200)
     for (const r of rels || []) {
       excludedIds.add(r.house_a_id)
       excludedIds.add(r.house_b_id)
     }
+    let discoverQuery = supabase
+      .from('corenull_houses')
+      .select('id, title, primary_language, avatar_url, yard_image_url')
+      .order('created_at', { ascending: false })
+      .limit(need)
+    const excludedList = [...excludedIds].filter(Boolean)
+    if (excludedList.length > 0) {
+      discoverQuery = discoverQuery.not('id', 'in', `(${excludedList.join(',')})`)
+    }
+    const { data: discoverHouses } = await discoverQuery
 
     for (const h of (discoverHouses || []).filter(h => h?.id && !excludedIds.has(h.id)).slice(0, need)) {
       haveIds.add(h.id)

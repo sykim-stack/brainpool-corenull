@@ -76,12 +76,14 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
         .from('corenull_houses')
         .select('*, corenull_rooms(*)')
         .in('owner_key', ownerKeys)
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(20),
       supabase
         .from('corenull_bookmarks')
         .select('*, corenull_rooms(id, room_name), messages(id, type, content, meta)')
         .in('owner_key', ownerKeys)
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(200),
     ])
 
     const myHouses = housesRes.data || []
@@ -127,7 +129,8 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
         .from('corenull_neighbors')
         .select('*, corenull_houses!corenull_neighbors_house_b_id_fkey(id, title, primary_language, avatar_url, yard_image_url)')
         .or(`house_a_id.eq.${activeHouse.id},house_b_id.eq.${activeHouse.id}`)
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(100),
       (async () => {
         const visibleRooms = rooms.filter(r => r.visibility === 'public' || r.visibility === 'invite')
         const roomIds = visibleRooms.map(r => r.id)
@@ -139,6 +142,7 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
           .in('type', ['post', 'fruit'])
           .not('meta', 'cs', '{"deleted":true}')
           .order('created_at', { ascending: false })
+          .limit(200)
       })(),
     ])
 
@@ -200,6 +204,7 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
           .in('house_id', acceptedNeighborHouses)
           .in('visibility', ['public', 'invite'])
           .order('created_at', { ascending: true })
+          .limit(50)
         const nbRoomIds = (nbRooms || []).slice(0, 10).map(r => r.id)
         if (nbRoomIds.length === 0) return []
         const { data: nbPosts } = await supabase
@@ -209,6 +214,7 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
           .in('type', ['post', 'fruit'])
           .not('meta', 'cs', '{"deleted":true}')
           .order('created_at', { ascending: false })
+          .limit(100)
         const nbPostsByRoom: Record<string, any> = {}
         for (const p of nbPosts || []) {
           if (p.room_id && !nbPostsByRoom[p.room_id]) nbPostsByRoom[p.room_id] = p
@@ -304,26 +310,33 @@ async function buildAlleyNeighborsOptimized(supabase: any, currentHouseId: strin
       // 1. if 블록 시작
     if (accepted.length < ALLEY_NEIGHBOR_THRESHOLD && alley.length < ALLEY_MAX_SLOTS) {
         const need = ALLEY_MAX_SLOTS - alley.length;
-        const { data: discoverHouses } = await supabase
-            .from('corenull_houses')
-            .select('id, title, primary_language, avatar_url, yard_image_url')
-            .neq('id', currentHouseId)
-            .order('created_at', { ascending: false })
-            .limit(40);
+        // 제외 대상(이미 관계 있는 집)을 먼저 구해 쿼리에서 빼고,
+        // 필요한 슬롯 수(need)만큼만 조회한다. (기존: 40집 조회 + 전원 슬롯 조회)
         const excludedIds = new Set(haveIds);
+        excludedIds.add(currentHouseId);
         const { data: rels } = await supabase
             .from('corenull_neighbors')
             .select('house_a_id, house_b_id')
-            .or(`house_a_id.eq.${currentHouseId},house_b_id.eq.${currentHouseId}`);
+            .or(`house_a_id.eq.${currentHouseId},house_b_id.eq.${currentHouseId}`)
+            .limit(200);
         for (const r of rels || [] ) {
             excludedIds.add(r.house_a_id);
             excludedIds.add(r.house_b_id);
         }
-        const candidateHouses = (discoverHouses || []).filter((h: { id: string; primary_language?: string; avatar_url?: string; yard_image_url?: string; title?: string }) =>
-            h?.id && !excludedIds.has(h.id));
-        const candidateHousesSlice = candidateHouses.slice(0, need);
+        let discoverQuery = supabase
+            .from('corenull_houses')
+            .select('id, title, primary_language, avatar_url, yard_image_url')
+            .order('created_at', { ascending: false })
+            .limit(need);
+        const excludedList = [...excludedIds].filter(Boolean);
+        if (excludedList.length > 0) {
+            discoverQuery = discoverQuery.not('id', 'in', `(${excludedList.join(',')})`);
+        }
+        const { data: discoverHouses } = await discoverQuery;
+        const candidateHousesSlice = (discoverHouses || []).filter((h: { id: string }) =>
+            h?.id && !excludedIds.has(h.id)).slice(0, need);
         const discoverSlots = await Promise.all(
-            candidateHouses.map((h: { id: string }) => loadHouseRoomSlotsOptimized(supabase, h.id))
+            candidateHousesSlice.map((h: { id: string }) => loadHouseRoomSlotsOptimized(supabase, h.id))
         );
         candidateHousesSlice.forEach((h: { id: string; title?: string; primary_language?: string; avatar_url?: string; yard_image_url?: string }, idx: number) => {
             alley.push({

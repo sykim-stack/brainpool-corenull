@@ -14,7 +14,7 @@ const handler = async (req) => {
 
 const handleGet = async (req, traceId) => {
   const { searchParams } = new URL(req.url)
-  const limit = parseInt(searchParams.get('limit') || '30')
+  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '30') || 30))
 
   const { getSupabase } = await import('@/lib/supabase')
   const { attachRoomStages, attachLatestMessages } = await import('@/lib/roomStage')
@@ -25,6 +25,8 @@ const handleGet = async (req, traceId) => {
     .from('corenull_rooms')
     .select('id, room_name, house_id, visibility, seed_mode, bloom_date, created_at, corenull_houses(id, title, primary_language)')
     .eq('visibility', 'public')
+    .order('created_at', { ascending: false })
+    .limit(200)
 
   if (roomError) return Response.json({ _error: roomError.message, traceId }, { status: 500 })
   if (!rooms || rooms.length === 0) return Response.json({ data: [], traceId })
