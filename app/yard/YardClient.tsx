@@ -29,6 +29,8 @@ function mapOpportunities(items: any[]): DiscoveryItem[] {
   return (items || []).slice(0, 3).map((item: any) => ({
     id: item.id,
     label: OPPORTUNITY_LABEL[item.opportunity_type] || '발견',
+    houseId: item.payload?.house_id || undefined,
+    roomId: item.payload?.room_id || undefined,
   }))
 }
 
@@ -565,6 +567,10 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
           }}
           discoveries={discoveries}
           onDiscoveryDismiss={handleDiscoveryDismiss}
+          onDiscoveryClick={(d) => {
+            if (d.roomId) router.push(`/rooms/${d.roomId}`)
+            else if (d.houseId) router.push(`/houses/${d.houseId}/yard`)
+          }}
           recommended={recommended}
           onRecommendHouseClick={(houseId) => router.push(`/houses/${houseId}/yard`)}
           onAcceptedNeighborClick={(houseId) => router.push(`/houses/${houseId}/living`)}

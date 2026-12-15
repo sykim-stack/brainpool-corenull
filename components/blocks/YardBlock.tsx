@@ -12,6 +12,8 @@ import SeedGrowthBlock, { SeedRoomInfo } from './SeedGrowthBlock'
 export interface DiscoveryItem {
   id: string
   label: string
+  houseId?: string
+  roomId?: string
 }
 
 export interface YardRelationRow {
@@ -36,6 +38,7 @@ export interface YardBlockProps {
   visitorMode?: boolean
   discoveries?: DiscoveryItem[]
   onDiscoveryDismiss?: (id: string) => void
+  onDiscoveryClick?: (item: DiscoveryItem) => void
   recommended?: NeighborChip[]
   onRecommendHouseClick?: (houseId: string) => void
   onAcceptedNeighborClick?: (houseId: string) => void
@@ -97,6 +100,7 @@ export default function YardBlock({
   visitorMode = false,
   discoveries = [],
   onDiscoveryDismiss,
+  onDiscoveryClick,
   recommended = [],
   onRecommendHouseClick,
   onAcceptedNeighborClick,
@@ -189,7 +193,17 @@ export default function YardBlock({
                     animationDelay: closing ? '0ms' : `${i * 70}ms`,
                   }}
                 >
-                  <span style={styles.discoveryText}>{d.label}</span>
+                  {onDiscoveryClick && (d.roomId || d.houseId) ? (
+                    <button
+                      type="button"
+                      style={{ ...styles.discoveryText, ...styles.discoveryGo }}
+                      onClick={() => onDiscoveryClick(d)}
+                    >
+                      {d.label} <span aria-hidden>›</span>
+                    </button>
+                  ) : (
+                    <span style={styles.discoveryText}>{d.label}</span>
+                  )}
                   <button style={styles.discoveryDismiss} onClick={() => handleDiscoveryDismiss(d.id)}>✕</button>
                 </div>
               )
@@ -309,6 +323,10 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'space-between',
   },
   discoveryText: { fontSize: 13, color: '#2C1810', lineHeight: 1.5, flex: 1 },
+  discoveryGo: {
+    background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+    textAlign: 'left', fontFamily: 'inherit',
+  },
   discoveryDismiss: {
     background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#9A8470',
     padding: '0 0 0 8px', flexShrink: 0,
