@@ -134,16 +134,16 @@ export default function OwnerGate() {
           {mode === 'choice' && (
             <div style={styles.actions}>
               {isInApp && <InAppBrowserNotice name={name} />}
-              <button type="button" style={styles.primary} onClick={() => setMode('recover')}>
-                기존 집 연결
-              </button>
               <button
                 type="button"
-                style={{ ...styles.secondary, opacity: loading ? 0.6 : 1, position: 'relative', zIndex: 2 }}
+                style={{ ...styles.primary, opacity: loading ? 0.6 : 1, position: 'relative', zIndex: 2 }}
                 onClick={handleNew}
                 disabled={loading}
               >
                 {loading ? '시작 중…' : '새로 시작'}
+              </button>
+              <button type="button" style={styles.secondary} onClick={() => setMode('recover')}>
+                기존 집 연결
               </button>
               {available && !error && (
                 <div ref={googleRef} style={styles.googleBtnWrap} />
