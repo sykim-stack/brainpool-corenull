@@ -120,6 +120,16 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
   }
   const resolvedLangFlag = house?.primary_language ? LANG_FLAG[house.primary_language] || '🌐' : '🌐'
 
+  // 내 글이 없을 때만 화면 전용 예시 글로 채운다(DB에 쓰지 않음).
+  // 실제 글이 생기면 예시는 보이지 않는다. 예시 글에는 PostBlock이 '예시' 배지를 붙인다.
+  const showSamplePosts = !loading && roomViews.length === 0
+  const sampleView = showSamplePosts ? createLivingSampleView(ownerKey || 'living-sample') : null
+  const displayRoomViews = sampleView ? sampleView.posts : roomViews
+  const corridorRoomCount = corridor.reduce((sum, chip) => sum + (chip.rooms?.length || 0), 0)
+  // 방이 하나도 없을 때만 복도도 예시로 채운다. 실제 방이 있으면 그 방을 그대로 보여준다.
+  const displayCorridor = sampleView && corridorRoomCount === 0 ? sampleView.corridor : corridor
+  const isSamplePostId = (postId: string) => postId.startsWith('sample-')
+
   return (
     <div>
       <TopBar
@@ -192,13 +202,18 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
               ? { label: '+ 집 만들기', onClick: () => setShowHouseCreate(true) }
               : undefined,
         }}
-        corridor={corridor}
+        corridor={displayCorridor}
         onCorridorHouseClick={() => {}}
-        roomViews={roomViews}
-        onPostClick={(postId, roomId) =>
-          roomId ? router.push(`/rooms/${roomId}`) : router.push(`/posts/${postId}`)
-        }
-        onCommentClick={(postId) => router.push(`/posts/${postId}`)}
+        roomViews={displayRoomViews}
+        onPostClick={(postId, roomId) => {
+          if (isSamplePostId(postId)) return
+          if (roomId) router.push(`/rooms/${roomId}`)
+          else router.push(`/posts/${postId}`)
+        }}
+        onCommentClick={(postId) => {
+          if (isSamplePostId(postId)) return
+          router.push(`/posts/${postId}`)
+        }}
         showInterest
         getInterestState={getInterestState}
         interestLoadingId={interestLoadingId}
