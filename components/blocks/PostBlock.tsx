@@ -175,6 +175,11 @@ export default function PostBlock({
         </div>
       )}
 
+      {isSample && (
+        <div style={styles.sampleBadge} aria-label="예시 글">
+          예시
+        </div>
+      )}
       {post.pinned && (
         <div style={styles.pinBadge} aria-label="공지">
           📌 공지
@@ -302,6 +307,18 @@ const styles: Record<string, React.CSSProperties> = {
     padding: 6,
     gap: 4,
     borderRadius: 12,
+  },
+  sampleBadge: {
+    display: 'inline-flex',
+    alignSelf: 'flex-start',
+    alignItems: 'center',
+    fontSize: 11,
+    fontWeight: 600,
+    color: '#8A6D3B',
+    background: 'rgba(193,127,60,0.12)',
+    border: '1px solid rgba(193,127,60,0.3)',
+    borderRadius: 999,
+    padding: '2px 8px',
   },
   mediaWrap: {
     borderRadius: 10,
