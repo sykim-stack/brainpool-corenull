@@ -292,6 +292,8 @@ export default function YardClient({
         const mapped: DiscoveryItem[] = items.slice(0, 3).map((item: any) => ({
           id: item.id,
           label: OPPORTUNITY_LABEL[item.opportunity_type] || '발견',
+          houseId: item.payload?.house_id || undefined,
+          roomId: item.payload?.room_id || undefined,
         }))
         setDiscoveries(mapped)
       })
@@ -517,6 +519,10 @@ export default function YardClient({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ opportunity_id: id }),
           }).catch(() => {})
+        }}
+        onDiscoveryClick={(d) => {
+          if (d.roomId) router.push(`/rooms/${d.roomId}`)
+          else if (d.houseId) router.push(`/houses/${d.houseId}/yard`)
         }}
         recommended={alleyNeighbors}
         onRecommendHouseClick={(hId) => router.push(`/houses/${hId}/yard`)}
