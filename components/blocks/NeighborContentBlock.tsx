@@ -3,14 +3,25 @@
 import { useEffect, useRef, useState } from 'react'
 import PostBlock, { PostBlockData } from '@/components/blocks/PostBlock'
 import RingBlock, { RingData } from './RingBlock'
-import { roomCorridorCoverUrl } from '@/lib/corridorImages'
+import { roomCorridorCoverUrlForRoom } from '@/lib/corridorImages'
+import { latestPostImageUrl } from '@/lib/livingCorridor'
 import { buildHouseRingData } from '@/lib/houseRings'
+import { seedGrowth } from './SeedGrowthBlock'
 
 export interface NeighborRoomSlot {
   roomId: string
   roomName: string
   coverUrl?: string | null
   latestPost?: PostBlockData | null
+  /** 거실 복도 방 신호 (lib/livingCorridor corridorRoomMeta) */
+  visibility?: string | null
+  isSeed?: boolean
+  roomCreatedAt?: string | null
+  bloomDate?: string | null
+  postCount?: number
+  commentCount?: number
+  /** 최신 글/댓글 중 더 최근 시각. 등불 밝기 기준 */
+  lastActivityAt?: string | null
 }
 
 export interface NeighborChip {
@@ -32,6 +43,9 @@ export interface NeighborContentBlockProps {
   onNeighborClick: (houseId: string) => void
   showNeighborSelector?: boolean
   onPostClick?: (postId: string, roomId?: string) => void
+  /** 거실 복도에서 조용한 방(글 없음) 커버/CTA 클릭 — 방 입장 또는 글쓰기 */
+  onRoomClick?: (roomId: string) => void
+  quietRoomCtaLabel?: string
   onApplyNeighbor?: (houseId: string) => void
   applyLoadingHouseId?: string | null
   roomsPerPage?: 1 | 2
@@ -68,6 +82,78 @@ export function windowLightLevel(neighbor: NeighborChip | null | undefined): Win
   return 'dark'
 }
 
+/** 방 등불 단계: 창문 불의 실내판. 방 최근 활동(글/댓글) 기준, 경계는 창문 불과 동일. */
+export function roomLightLevel(room: NeighborRoomSlot | null | undefined): WindowLightLevel {
+  const iso = room?.lastActivityAt || room?.latestPost?.created_at
+  const t = iso ? new Date(iso).getTime() : 0
+  if (!t || !Number.isFinite(t)) return 'dark'
+  const days = (Date.now() - t) / 86400000
+  if (days <= 3) return 'bright'
+  if (days <= 14) return 'warm'
+  if (days <= 60) return 'dim'
+  return 'dark'
+}
+
+const LIGHT_LABEL: Record<WindowLightLevel, string> = {
+  bright: '최근에 불이 켜진 방',
+  warm: '따뜻한 불이 남은 방',
+  dim: '희미한 불이 남은 방',
+  dark: '아직 조용한 방',
+}
+
+/** 방 커버: 슬롯 커버(최신 글 이미지/방 고유 이미지) > 최신 글 이미지 > 방 id 고정 공용 이미지 */
+function resolveRoomCover(room: NeighborRoomSlot): string {
+  return (
+    room.coverUrl ||
+    latestPostImageUrl(room.latestPost?.media) ||
+    roomCorridorCoverUrlForRoom(room.roomId)
+  )
+}
+
+function visibilityLabel(room: NeighborRoomSlot): string | null {
+  if (room.visibility === 'public') return '공개'
+  if (room.visibility === 'invite') return '이웃공개'
+  if (room.visibility === 'private') return '비공개'
+  return null
+}
+
+function seedStageLabel(room: NeighborRoomSlot): string | null {
+  if (!room.isSeed) return null
+  const { stage } = seedGrowth({
+    id: room.roomId,
+    bloomDate: room.bloomDate,
+    createdAt: room.roomCreatedAt,
+  })
+  if (stage === 'flower') return '🌸 꽃'
+  if (stage === 'sprout') return '🌿 새싹'
+  return '🌱 씨앗'
+}
+
+function activityLabel(room: NeighborRoomSlot): string {
+  const iso = room.lastActivityAt || room.latestPost?.created_at
+  const t = iso ? new Date(iso).getTime() : 0
+  if (!t || !Number.isFinite(t)) return '아직 조용한 방'
+  const days = Math.floor((Date.now() - t) / 86400000)
+  if (days <= 0) return '오늘 활동'
+  if (days === 1) return '어제 활동'
+  if (days <= 60) return `${days}일 전 활동`
+  return '오래 조용해요'
+}
+
+/** 복도 활성 방 메타 칩: 공개 범위 · 씨앗 단계 · 글/댓글 수 · 최근 활동 */
+function roomMetaChips(room: NeighborRoomSlot): string[] {
+  const chips: string[] = []
+  const vis = visibilityLabel(room)
+  if (vis) chips.push(vis)
+  const seed = seedStageLabel(room)
+  if (seed) chips.push(seed)
+  if (typeof room.postCount === 'number' || typeof room.commentCount === 'number') {
+    chips.push(`글 ${room.postCount ?? 0} · 댓글 ${room.commentCount ?? 0}`)
+  }
+  chips.push(activityLabel(room))
+  return chips
+}
+
 /** 높이: CSS --cn-alley-frame (모바일 280 / PC 400) */
 const ALLEY_FRAME_HEIGHT = 'var(--cn-alley-frame)'
 
@@ -78,6 +164,8 @@ export default function NeighborContentBlock({
   onNeighborClick,
   showNeighborSelector = false,
   onPostClick,
+  onRoomClick,
+  quietRoomCtaLabel,
   onApplyNeighbor,
   applyLoadingHouseId = null,
   roomsPerPage = 2,
@@ -183,21 +271,27 @@ export default function NeighborContentBlock({
     const roomB = step === 2 ? rooms[slideRoomPage * step + 1] : undefined
     const activeRoomIndex = slideRoomPage * step
     const resolvedCoverUrl =
-      tier === 'invite' && rooms.length > 0
-        ? rooms[activeRoomIndex]?.coverUrl || roomCorridorCoverUrl(activeRoomIndex)
+      tier === 'invite' && rooms.length > 0 && rooms[activeRoomIndex]
+        ? resolveRoomCover(rooms[activeRoomIndex])
         : current?.coverUrl || null
     const lightLevel = windowLightLevel(current)
+    const roomLight = roomA ? roomLightLevel(roomA) : 'dark'
     const handleCoverClick = () => {
       if (Date.now() < swipeSuppressUntilRef.current) return
       if (isLivingCorridor && roomA?.roomId && postA && onPostClick) {
         onPostClick(postA.id, roomA.roomId)
+      } else if (isLivingCorridor && roomA?.roomId && onRoomClick) {
+        // 조용한 방: 죽은 클릭 대신 방 입장/글쓰기로 연결
+        onRoomClick(roomA.roomId)
       } else if (current) {
         onNeighborClick(current.houseId)
       }
     }
     const coverLabel = isLivingCorridor
       ? roomA
-        ? `${roomA.roomName} 방 글 보기`
+        ? postA
+          ? `${roomA.roomName} 방 글 보기`
+          : `${roomA.roomName} 방 ${quietRoomCtaLabel || '들어가기'}`
         : '방 글 보기'
       : current
         ? `${current.title} 집 골목으로 이동`
@@ -227,6 +321,18 @@ export default function NeighborContentBlock({
                 onClick={handleCoverClick}
               />
               <div style={isLivingCorridor ? styles.corridorShade : styles.coverShade} />
+              {isLivingCorridor && roomA && (
+                <>
+                  {roomLight === 'dark' && <div className="cn-house-dark" />}
+                  {roomLight === 'dim' && <div className="cn-house-dim" />}
+                  <div
+                    className="cn-room-lantern"
+                    data-level={roomLight}
+                    title={LIGHT_LABEL[roomLight]}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
               {!isLivingCorridor && (
                 <>
                   {lightLevel === 'dark' && <div className="cn-house-dark" />}
@@ -279,14 +385,16 @@ export default function NeighborContentBlock({
                   onClick={(e) => e.stopPropagation()}
                 >
                   {rooms.map((room, index) => {
-                    const image = room.coverUrl || roomCorridorCoverUrl(index)
-                    const selected = index === activeRoomIndex
+                    const image = resolveRoomCover(room)
+                      const selected = index === activeRoomIndex
+                      const thumbLight = roomLightLevel(room)
                     return (
                       <button
                         key={room.roomId}
                         type="button"
                         aria-pressed={selected}
-                        aria-label={`${room.roomName} 선택`}
+                        aria-label={`${room.roomName} 선택 · ${LIGHT_LABEL[thumbLight]}`}
+                        title={`${room.roomName} · ${roomMetaChips(room).join(' · ')}`}
                         style={{
                           ...styles.roomThumbnailOnCover,
                           ...(selected ? styles.roomThumbnailOnCoverActive : {}),
@@ -294,6 +402,11 @@ export default function NeighborContentBlock({
                         onClick={() => setRoomIdx(index)}
                       >
                         <img src={image} alt="" style={styles.roomThumbnailImage} />
+                          <span
+                            className="cn-room-lantern-dot"
+                            data-level={thumbLight}
+                            aria-hidden="true"
+                          />
                         <span
                           style={{
                             ...styles.roomThumbnailNameOnCover,
@@ -340,6 +453,16 @@ export default function NeighborContentBlock({
                         ? '이 방에는 아직 글이 없어요'
                         : '공개방에 아직 글이 없어요. 이웃 신청을 하면 새 소식을 만날 수 있어요'}
                     </div>
+                    {isLivingCorridor && roomA && onRoomClick && (
+                      <button
+                        type="button"
+                        style={styles.quietRoomCta}
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => onRoomClick(roomA.roomId)}
+                      >
+                        {quietRoomCtaLabel || '방 들어가기'}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -421,7 +544,12 @@ export default function NeighborContentBlock({
           )}
 
           {isLivingCorridor && roomA && (
-            <div style={styles.activeRoomTitle}>{roomA.roomName}</div>
+            <div style={styles.activeRoomTitleRow}>
+              <span style={styles.activeRoomTitle}>{roomA.roomName}</span>
+              {roomMetaChips(roomA).map((chip) => (
+                <span key={chip} style={styles.roomMetaChip}>{chip}</span>
+              ))}
+            </div>
           )}
 
           <div
@@ -574,16 +702,44 @@ const styles: Record<string, React.CSSProperties> = {
     height: ALLEY_FRAME_HEIGHT,
     overflow: 'hidden',
   },
-  activeRoomTitle: {
-    height: 20,
-    flexShrink: 0,
+  activeRoomTitleRow: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
     padding: '0 2px 8px',
+  },
+  activeRoomTitle: {
     fontSize: 13,
     fontWeight: 600,
     color: '#5C4A35',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+    maxWidth: '100%',
+  },
+  roomMetaChip: {
+    fontSize: 10,
+    color: '#8A6F52',
+    background: '#FFF7E8',
+    border: '1px solid rgba(193,127,60,0.18)',
+    borderRadius: 999,
+    padding: '2px 7px',
+    whiteSpace: 'nowrap',
+  },
+  quietRoomCta: {
+    position: 'relative',
+    zIndex: 1,
+    marginTop: 4,
+    padding: '9px 18px',
+    borderRadius: 999,
+    border: '1px solid rgba(193,127,60,0.4)',
+    background: 'rgba(254,252,248,0.94)',
+    color: '#5C4A35',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    boxShadow: '0 2px 8px rgba(44,24,16,0.10)',
   },
   roomThumbnails: {
     display: 'flex',
@@ -624,6 +780,7 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: 'left',
   },
   roomThumbnailOnCover: {
+    position: 'relative',
     flex: '0 0 72px',
     minWidth: 0,
     display: 'flex',

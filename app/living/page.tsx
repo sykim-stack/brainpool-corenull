@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supabaseServer'
 import { getSupabase } from '@/lib/supabase'
 import LivingPageClient from './LivingPageClient'
+import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -100,8 +101,11 @@ export default async function LivingPage() {
     .from('corenull_rooms')
     .select('*')
     .eq('house_id', house.id)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
   if (roomsRes.error) console.error('[living] rooms query error:', roomsRes.error.message)
-  const rooms = roomsRes.data || []
+  // 방 정렬 기준 고정: 만든 순서 (복도 자리 흔들림 방지)
+  const rooms = sortRoomsByCreated(roomsRes.data || [])
   const roomCount = rooms.length
 
   const slots = await Promise.all(
@@ -116,9 +120,37 @@ export default async function LivingPage() {
         .limit(20)
       const roomPosts = pd.data || []
       const latest = roomPosts[0]
+      // 복도 방 신호: 글/댓글 수와 최근 활동(글·댓글 중 최신)
+      const [postCountRes, commentRes] = await Promise.all([
+        supabase
+          .from('messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('room_id', rm.id)
+          .in('type', ['post', 'fruit'])
+          .not('meta', 'cs', '{"deleted":true}'),
+        supabase
+          .from('messages')
+          .select('created_at', { count: 'exact' })
+          .eq('room_id', rm.id)
+          .eq('type', 'comment')
+          .not('meta', 'cs', '{"deleted":true}')
+          .order('created_at', { ascending: false })
+          .limit(1),
+      ])
+      const lastActivityAt =
+        [latest?.created_at, commentRes.data?.[0]?.created_at]
+          .filter(Boolean)
+          .sort()
+          .reverse()[0] || null
       return {
         roomId: rm.id,
         roomName: rm.room_name,
+        ...corridorRoomMeta(rm, {
+          postCount: postCountRes.count ?? roomPosts.length,
+          commentCount: commentRes.count ?? 0,
+          lastActivityAt,
+          latestPostMedia: latest?.meta?.media,
+        }),
         posts: roomPosts.map((post: any) => ({
           id: post.id,
           content: post.content,

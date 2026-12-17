@@ -203,7 +203,12 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
               : undefined,
         }}
         corridor={displayCorridor}
-        onCorridorHouseClick={() => {}}
+        onCorridorHouseClick={() => router.push('/yard')}
+        onCorridorRoomClick={(roomId) => {
+          if (roomId.startsWith('sample-')) return
+          router.push(`/write?room_id=${roomId}`)
+        }}
+        corridorQuietCtaLabel="이 방에 첫 글 쓰기"
         roomViews={displayRoomViews}
         onPostClick={(postId, roomId) => {
           if (isSamplePostId(postId)) return

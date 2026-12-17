@@ -10,6 +10,7 @@ import { PostBlockData } from '@/components/blocks/PostBlock'
 import { NeighborChip, NeighborRoomSlot } from '@/components/blocks/NeighborContentBlock'
 import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
+import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -133,28 +134,38 @@ export default function LivingClient({ initialData }: LivingClientProps) {
         }
 
         const roomList = rRes.data || []
-        const list =
+        const list = sortRoomsByCreated(
           rel.kind === 'self'
             ? roomList
             : roomList.filter(
                 (rm: any) => rm.visibility === 'public' || rm.visibility === 'invite'
               )
+        )
         setRoomCount(list.length)
 
         const slots = await Promise.all(
           list.map(async (rm: any) => {
             const pd = await fetch(`/api/corenull/posts?room_id=${rm.id}`).then((r) => r.json())
-            const roomPosts = (pd.data || [])
+            const allPosts = (pd.data || [])
               .filter((p: any) => p.type !== 'comment')
               .sort(
                 (a: any, b: any) =>
                   new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
               )
-              .slice(0, 20)
+            const roomPosts = allPosts.slice(0, 20)
             const latest = roomPosts[0]
             return {
               roomId: rm.id,
               roomName: rm.room_name,
+              ...corridorRoomMeta(rm, {
+                postCount: allPosts.length,
+                commentCount: allPosts.reduce(
+                  (sum: number, post: any) => sum + (post.meta?.comment_count ?? post.comment_count ?? 0),
+                  0
+                ),
+                lastActivityAt: latest?.created_at || null,
+                latestPostMedia: latest?.meta?.media,
+              }),
               posts: roomPosts.map((post: any) => ({
                 id: post.id,
                 content: post.content,
@@ -329,7 +340,11 @@ export default function LivingClient({ initialData }: LivingClientProps) {
             : undefined,
         }}
         corridor={corridor}
-        onCorridorHouseClick={() => {}}
+        onCorridorHouseClick={() => router.push(`/houses/${houseId}/yard`)}
+        onCorridorRoomClick={(roomId) =>
+          isOwner ? router.push(`/write?room_id=${roomId}`) : router.push(`/rooms/${roomId}`)
+        }
+        corridorQuietCtaLabel={isOwner ? '이 방에 첫 글 쓰기' : '방 들어가기'}
         roomViews={roomViews}
         onPostClick={(postId, roomId) =>
           roomId ? router.push(`/rooms/${roomId}`) : router.push(`/posts/${postId}`)
