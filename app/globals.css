@@ -314,42 +314,9 @@ body {
 .cn-alley-slide { flex: 0 0 100%; min-width: 0; }
 .cn-alley-slide[aria-hidden="true"] { pointer-events: none; }
 
-/* 거실 복도 전용: 걷는 느낌 — 다음 방 문이 살짝 보이는 peek은 모바일 전용.
-   모바일: 슬라이드 88% + 간격 12px, 비활성 방은 흐리게 물러난다.
-   PC(768px~): 마당 골목과 똑같은 형태 — 슬라이드 전체 폭, peek·흐림 없이
-   .cn-alley-row 가로 배치(문 | 최신글)로 나온다. */
-.cn-corridor-track {
-  --cn-corridor-slide-w: 88%;
-  --cn-corridor-gap: 12px;
-  gap: var(--cn-corridor-gap);
-}
-.cn-corridor-slide {
-  flex: 0 0 var(--cn-corridor-slide-w);
-  transition: opacity 0.45s ease, filter 0.45s ease;
-}
-.cn-corridor-slide[aria-hidden="true"] {
-  opacity: 0.45;
-  filter: saturate(0.65);
-}
-@media (min-width: 768px) {
-  .cn-corridor-track {
-    --cn-corridor-slide-w: 100%;
-    --cn-corridor-gap: 0px;
-  }
-  .cn-corridor-slide[aria-hidden="true"] {
-    opacity: 1;
-    filter: none;
-  }
-}
-/* 모바일 복도: 문 높이를 줄여 문+최신글이 한 화면 흐름에 들어오게.
-   데스크톱은 기존 가로(문|글) 높이 그대로. */
-@media (max-width: 767px) {
-  .cn-corridor-door { height: 150px !important; }
-  .cn-corridor-post { height: 300px !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cn-corridor-slide { transition: none; }
-}
+/* 거실 복도는 마당 골목과 같은 사이즈·구조를 쓴다 (여리 지시 2026-12-17).
+   peek·모바일 축소 없이 .cn-alley-* 경로 하나로 합쳤다.
+   복도 전용으로 남는 건 방 등불·문패·방 문 줄·글 페이드뿐이다. */
 
 /* 창문 불: 공개방 최신 글 시각 기준.
    bright = 3일 이내, warm = 14일 이내, dim = 60일 이내, dark = 그 이상/글 없음 */

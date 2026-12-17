@@ -160,7 +160,7 @@ function roomMetaChips(room: NeighborRoomSlot): string[] {
   return chips
 }
 
-/** 높이: CSS --cn-alley-frame (모바일 280 / PC 400) */
+/** 높이: CSS --cn-alley-frame (모바일 320 / PC 380) — 골목·복도 공통 */
 const ALLEY_FRAME_HEIGHT = 'var(--cn-alley-frame)'
 
 export default function NeighborContentBlock({
@@ -263,10 +263,9 @@ export default function NeighborContentBlock({
       : null
 
   const isLivingCorridor = showRoomThumbnails || tier === 'invite'
-  // 걷는 느낌: 복도에서만 다음 방 문이 살짝 보이는 peek (골목 슬라이드는 그대로).
-  // 방이 하나뿐이면 엿볼 다음 문이 없으니 전체 폭으로 둔다.
-  const corridorPeek =
-    isLivingCorridor && (navigateRooms ? roomPageCount > 1 : neighbors.length > 1)
+  // 복도 사이즈는 마당 골목과 똑같이 맞춘다 (여리 지시 2026-12-17):
+  // peek·축소 없이 슬라이드 전체 폭, 커버·최신글 모두 --cn-alley-frame.
+  // 복도 전용으로 남는 건 등불·문패·메타 칩·방 문 줄뿐이다.
 
 
   const renderAlleyRow = (
@@ -310,12 +309,12 @@ export default function NeighborContentBlock({
         : '이웃집으로 이동'
     return (
         <div
-          className={isLivingCorridor ? 'cn-alley-row cn-corridor-row' : 'cn-alley-row'}
+          className="cn-alley-row"
           data-posts={(postA || !postB ? 1 : 0) + (postB ? 1 : 0)}
           onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
           onTouchEnd={handleTouchEnd}
         >
-          <div style={styles.col1} className={isLivingCorridor ? 'cn-corridor-door' : undefined}>
+          <div style={styles.col1}>
             <div
               style={{
                 ...styles.cover,
@@ -404,7 +403,7 @@ export default function NeighborContentBlock({
           </div>
 
           {(postA || !postB) && (
-            <div style={styles.colPost} className={isLivingCorridor ? 'cn-corridor-post' : undefined}>
+            <div style={styles.colPost}>
               <div
                 style={styles.postFrame}
                 className={
@@ -457,7 +456,7 @@ export default function NeighborContentBlock({
           )}
 
           {postB && (
-            <div style={styles.colPost} className={isLivingCorridor ? 'cn-corridor-post' : undefined}>
+            <div style={styles.colPost}>
               <div style={styles.postFrame}>
                 {roomB && (
                   <div style={styles.roomTagOverlay}>{roomB.roomName}</div>
@@ -535,22 +534,18 @@ export default function NeighborContentBlock({
 
           {/* 방 이름·메타는 문 위 문패가 보여준다 (활성 방 제목 줄 중복 제거) */}
           <div
-            className={isLivingCorridor ? 'cn-alley-viewport cn-corridor-viewport' : 'cn-alley-viewport'}
+            className="cn-alley-viewport"
             onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
             onTouchEnd={handleTouchEnd}
           >
             <div
-              className={corridorPeek ? 'cn-alley-track cn-corridor-track' : 'cn-alley-track'}
-              style={{
-                transform: corridorPeek
-                  ? `translateX(calc(-${slideIndex} * (var(--cn-corridor-slide-w) + var(--cn-corridor-gap))))`
-                  : `translateX(-${slideIndex * 100}%)`,
-              }}
+              className="cn-alley-track"
+              style={{ transform: `translateX(-${slideIndex * 100}%)` }}
             >
               {slides.map((slide, i) => (
                 <div
                   key={slide.key}
-                  className={corridorPeek ? 'cn-alley-slide cn-corridor-slide' : 'cn-alley-slide'}
+                  className="cn-alley-slide"
                   aria-hidden={i !== slideIndex}
                 >
                   {slide.node}
