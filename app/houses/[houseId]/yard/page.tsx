@@ -74,7 +74,9 @@ export default async function HouseYardPage({
   const myHouseId = myHouse?.id || null
 
   const acceptedRows = neighbors.filter((n: any) => n.status === 'accepted' && n.house)
-  const neighborCount = acceptedRows.length
+  // 문패·나이테 이웃 수는 거실과 같은 기준(수락 행 수)으로 센다.
+  // join 별칭이 없어 n.house가 비는 서버 조회에서도 수가 0으로 떨어지지 않게 한다.
+  const neighborCount = neighbors.filter((n: any) => n.status === 'accepted').length
 
   const relations = neighbors
     .filter((n: any) => n.house)
