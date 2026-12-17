@@ -20,6 +20,8 @@ export interface NeighborRoomSlot {
   bloomDate?: string | null
   postCount?: number
   commentCount?: number
+  /** 화면 전용 예시 방 — 실제 방처럼 보이지 않게 '예시' 표식을 붙인다 */
+  isSample?: boolean
   /** 최신 글/댓글 중 더 최근 시각. 등불 밝기 기준 */
   lastActivityAt?: string | null
 }
@@ -34,6 +36,8 @@ export interface NeighborChip {
   rooms?: NeighborRoomSlot[]
   requestPending?: boolean
   ring?: RingData | null
+  /** 화면 전용 예시 집 (복도·골목) */
+  isSample?: boolean
 }
 
 export interface NeighborContentBlockProps {
@@ -140,8 +144,10 @@ function activityLabel(room: NeighborRoomSlot): string {
   return '오래 조용해요'
 }
 
-/** 복도 활성 방 메타 칩: 공개 범위 · 씨앗 단계 · 글/댓글 수 · 최근 활동 */
+/** 복도 활성 방 메타 칩: 공개 범위 · 씨앗 단계 · 글/댓글 수 · 최근 활동.
+ *  예시 방은 실제 신호(공개·글 수·활동) 대신 '예시'만 보여준다. */
 function roomMetaChips(room: NeighborRoomSlot): string[] {
+  if (room.isSample) return ['예시']
   const chips: string[] = []
   const vis = visibilityLabel(room)
   if (vis) chips.push(vis)
@@ -393,7 +399,7 @@ export default function NeighborContentBlock({
                         key={room.roomId}
                         type="button"
                         aria-pressed={selected}
-                        aria-label={`${room.roomName} 선택 · ${LIGHT_LABEL[thumbLight]}`}
+                        aria-label={`${room.isSample ? '예시 ' : ''}${room.roomName} 선택 · ${LIGHT_LABEL[thumbLight]}`}
                         title={`${room.roomName} · ${roomMetaChips(room).join(' · ')}`}
                         style={{
                           ...styles.roomThumbnailOnCover,
@@ -413,7 +419,7 @@ export default function NeighborContentBlock({
                             ...(selected ? styles.roomThumbnailNameActive : {}),
                           }}
                         >
-                          {room.roomName}
+                          {room.isSample ? `예시 · ${room.roomName}` : room.roomName}
                         </span>
                       </button>
                     )
@@ -509,7 +515,10 @@ export default function NeighborContentBlock({
   return (
     <section style={styles.section}>
       <div style={styles.header}>
-        <span style={styles.title}>{title}</span>
+        <span style={styles.title}>
+          {title}
+          {current?.isSample && <span style={styles.sampleBadge}>예시</span>}
+        </span>
         {countLabel && <span style={styles.count}>{countLabel}</span>}
       </div>
 
@@ -658,6 +667,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   title: { fontFamily: "'Noto Serif KR', serif", fontSize: 15, fontWeight: 600, color: '#2C1810' },
+  sampleBadge: {
+    marginLeft: 6, padding: '2px 7px', borderRadius: 999, verticalAlign: 'middle',
+    fontFamily: 'inherit', fontSize: 10, fontWeight: 600, color: '#8B5A2B',
+    background: '#FFF7E8', border: '1px solid rgba(193,127,60,0.35)',
+  },
   count: {
     fontSize: 11, color: '#C17F3C', background: '#FFF7E8',
     border: '1px solid rgba(193,127,60,0.16)', borderRadius: 999, padding: '3px 8px',

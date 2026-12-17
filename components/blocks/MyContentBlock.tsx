@@ -15,6 +15,9 @@ export interface MyContentBlockProps {
   onPostClick?: (postId: string, roomId?: string) => void
   onCommentClick?: (postId: string) => void
   emptyLabel?: string
+  emptySubLabel?: string
+  /** quiet = 점선 상자 대신 조용한 집 풍경 (거실 최신글) */
+  emptyVariant?: 'dashed' | 'quiet'
   showInterest?: boolean
   getInterestState?: (postId: string, roomId?: string) => 'none' | 'active' | 'ended'
   interestLoadingId?: string | null
@@ -34,6 +37,8 @@ export default function MyContentBlock({
   onPostClick,
   onCommentClick,
   emptyLabel = '아직 이야기가 없어요',
+  emptySubLabel,
+  emptyVariant = 'dashed',
   showInterest = false,
   getInterestState,
   interestLoadingId = null,
@@ -154,6 +159,17 @@ export default function MyContentBlock({
             <button type="button" style={styles.emptySeedCta} onClick={onEmptySeedCta}>
               🌱 {emptySeedCtaLabel}
             </button>
+          </div>
+        ) : emptyVariant === 'quiet' ? (
+          <div className="cn-quiet-house" style={styles.emptyQuiet}>
+            <div className="cn-quiet-house-houses" aria-hidden="true">
+              <span className="cn-empty-house" />
+              <span className="cn-empty-house cn-empty-house-tall" />
+              <span className="cn-empty-house" />
+            </div>
+            <div className="cn-quiet-house-window" aria-hidden="true" />
+            <div style={styles.emptyQuietText}>{emptyLabel}</div>
+            {emptySubLabel && <div style={styles.emptyQuietSub}>{emptySubLabel}</div>}
           </div>
         ) : (
           <div style={styles.empty}>{emptyLabel}</div>
@@ -327,6 +343,14 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 11,
     color: '#4A7C3F',
     textAlign: 'center',
+  },
+  emptyQuiet: { minHeight: 170 },
+  emptyQuietText: {
+    position: 'relative', zIndex: 1, fontSize: 14, fontWeight: 600, color: '#2C1810',
+  },
+  emptyQuietSub: {
+    position: 'relative', zIndex: 1, fontSize: 12, color: '#5C4A35',
+    lineHeight: 1.6, maxWidth: 320,
   },
   empty: {
     textAlign: 'center',
