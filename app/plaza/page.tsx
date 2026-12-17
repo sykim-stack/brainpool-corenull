@@ -11,6 +11,7 @@ import NeighborContentBlock, { NeighborChip, NeighborRoomSlot } from '@/componen
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import { PostBlockData } from '@/components/blocks/PostBlock'
 import { createYardSampleView } from '@/lib/livingSamples'
+import { buildHouseRingData } from '@/lib/houseRings'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -119,17 +120,40 @@ export default function PlazaPage() {
         })
       setPublicRooms(visibleRooms)
 
-      const discHouses = (disc.data || []).slice(0, 8)
-      const toChip = async (h: any, index: number): Promise<NeighborChip> => ({
-        neighborId: `plaza-${h.id}`,
-        houseId: h.id,
-        title: h.title,
-        langFlag: LANG_FLAG[h.primary_language] || '🌐',
-        avatarUrl: h.avatar_url || null,
-        coverUrl: `/alley/alley-${String((index % 5) + 1).padStart(2, '0')}.jpg`,
-        rooms: await loadHouseRoomSlots(h),
-        requestPending: pendingTargetIds.has(h.id),
-      })
+      // 불 켜진 집이 먼저 보이도록 최근 공개 활동 순으로 정렬한다.
+      // 활동 신호는 이미 받아온 공개방 최신글 시각을 재사용한다.
+      const activityByHouse = new Map<string, number>()
+      for (const rm of plazaResult.data || []) {
+        const t = rm.latest_message?.created_at ? new Date(rm.latest_message.created_at).getTime() : 0
+        if (rm.house_id && t > (activityByHouse.get(rm.house_id) || 0)) activityByHouse.set(rm.house_id, t)
+      }
+      const discHouses = [...(disc.data || [])]
+        .sort((a: any, b: any) => {
+          const diff = (activityByHouse.get(b.id) || 0) - (activityByHouse.get(a.id) || 0)
+          if (diff !== 0) return diff
+          return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        })
+        .slice(0, 8)
+      const toChip = async (h: any, index: number): Promise<NeighborChip> => {
+        const rooms = await loadHouseRoomSlots(h)
+        return {
+          neighborId: `plaza-${h.id}`,
+          houseId: h.id,
+          title: h.title,
+          langFlag: LANG_FLAG[h.primary_language] || '🌐',
+          avatarUrl: h.avatar_url || null,
+          // 진짜 집 커버를 쓰고, 없을 때만 공용 사진으로 대신한다.
+          coverUrl: h.yard_image_url || `/alley/alley-${String((index % 5) + 1).padStart(2, '0')}.jpg`,
+          rooms,
+          requestPending: pendingTargetIds.has(h.id),
+          // 나이테는 마당과 같은 기준(집 나이·방 수·이웃 수)으로 계산한다.
+          ring: buildHouseRingData({
+            createdAt: h.created_at,
+            roomCount: typeof h.room_count === 'number' ? h.room_count : rooms.length,
+            neighborCount: typeof h.neighbor_count === 'number' ? h.neighbor_count : 0,
+          }),
+        }
+      }
       const rec: NeighborChip[] = await Promise.all(discHouses.map(toChip))
       const recIds = new Set(rec.map((c) => c.houseId))
       const pendingChips = await Promise.all(
