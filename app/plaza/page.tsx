@@ -240,6 +240,13 @@ export default function PlazaPage() {
   // 공개 글에 사진이 없으면 텍스트 공개 글은 유지하고 마당의 이미지 샘플을 함께 보여준다.
   const displayPosts = hasPublicImages ? publicPosts : [...samplePosts, ...publicPosts]
   const displayNeighbors = recommended.length > 0 ? recommended : sample.recommended
+  // 캐러셀에서 이미 발견한 방의 최신글은 아래 벽돌에서 빼서 같은 사진이 두 번 나오지 않게 한다.
+  // 벽돌은 "광장에 모인 글"로 역할을 분리한다 (거실과 같은 방식).
+  const discoveredRoomIds = new Set(
+    displayNeighbors.flatMap((n) => (n.rooms || []).filter((r) => r.latestPost).map((r) => r.roomId)),
+  )
+  const brickPosts = displayPosts.filter((post) => !post.room_id || !discoveredRoomIds.has(post.room_id))
+  const showBrick = brickPosts.length > 0 || displayPosts.length === 0
 
   return (
     <div>
@@ -306,10 +313,11 @@ export default function PlazaPage() {
             onApplyNeighbor={house ? handleApplyNeighbor : undefined}
             applyLoadingHouseId={applyLoadingHouseId}
           />
+          {showBrick && (
           <MyContentBlock
-            title="비이웃 공개방 최신"
+            title="광장에 모인 글"
             layout="brick"
-            posts={displayPosts}
+            posts={brickPosts}
             onPostClick={(postId, roomId) => {
               if (roomId) router.push(`/rooms/${roomId}`)
               else if (postId.startsWith('sample-') || postId.startsWith('yard-sample-')) router.push('/living')
@@ -320,6 +328,7 @@ export default function PlazaPage() {
             applyLoadingHouseId={applyLoadingHouseId}
             pendingHouseIds={pendingHouseIds}
           />
+          )}
         </>
       )}
     </div>
