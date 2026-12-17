@@ -243,7 +243,7 @@ export default function PlazaPage() {
   // 캐러셀에서 이미 발견한 방의 최신글은 아래 벽돌에서 빼서 같은 사진이 두 번 나오지 않게 한다.
   // 벽돌은 "광장에 모인 글"로 역할을 분리한다 (거실과 같은 방식).
   const discoveredRoomIds = new Set(
-    displayNeighbors.flatMap((n) => n.rooms.filter((r) => r.latestPost).map((r) => r.roomId)),
+    displayNeighbors.flatMap((n) => (n.rooms || []).filter((r) => r.latestPost).map((r) => r.roomId)),
   )
   const brickPosts = displayPosts.filter((post) => !post.room_id || !discoveredRoomIds.has(post.room_id))
   const showBrick = brickPosts.length > 0 || displayPosts.length === 0
