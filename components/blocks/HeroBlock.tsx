@@ -36,6 +36,12 @@ export interface HeroDoorplate {
 }
 
 export interface HeroBlockProps {
+  /**
+   * 'yard'(기본) = 밖: 비·눈 입자와 안개가 히어로에 그대로 내린다.
+   * 'living' = 안: 입자 대신 창가 빛·램프 온기로 날씨를 실내 번역한다.
+   * 계절·시간대 틴트와 날씨 문구는 두 변형 모두 동일하게 유지된다.
+   */
+  variant?: 'yard' | 'living'
   background: HeroBackground
   ring: RingData
   avatar?: React.ReactNode
@@ -68,6 +74,7 @@ const RING_SIZE = 184
 const BG_HEIGHT = 220
 
 export default function HeroBlock({
+  variant = 'yard',
   background,
   ring,
   avatar,
@@ -132,7 +139,7 @@ export default function HeroBlock({
   }, [timeOfDay, season, weather])
 
   return (
-    <div style={styles.wrapper}>
+    <div style={styles.wrapper} data-variant={variant}>
       {/* 배경 히어로는 커버와 문패를 하나의 연속된 면으로 덮는다.
           문패는 사각형 카드가 아니라 이 배경 위에 얹힌 반투명 층이라,
           배경이 문패 뒤까지 이어져 살며시 비친다. */}
@@ -155,11 +162,21 @@ export default function HeroBlock({
             ...(glowBackground ? { background: glowBackground } : {}),
           }}
         />
-        {/* 날씨 입자: 배경 위·문패 아래 층위, 히어로(커버) 영역 한정.
-            reduced-motion에서는 globals.css가 입자를 끈다. */}
-        {weather && (
-          <WeatherParticles condition={weather.condition} paused={particlesPaused} />
-        )}
+        {/* 날씨 층: 배경 위·문패 아래 층위, 히어로(커버) 영역 한정.
+            마당(밖)은 비·눈·안개 입자 그대로, 거실(안)은 창가 빛·램프
+            온기로 번역한다 — 실내에 비가 내리지 않게.
+            reduced-motion에서는 globals.css가 움직임을 끈다(거실 빛은
+            정지 상태로 남고, 마당 입자는 사라진다). */}
+        {weather &&
+          (variant === 'living' ? (
+            <IndoorWeatherLight
+              condition={weather.condition}
+              timeOfDay={timeOfDay}
+              paused={particlesPaused}
+            />
+          ) : (
+            <WeatherParticles condition={weather.condition} paused={particlesPaused} />
+          ))}
         {heroControls && <div style={styles.heroControls}>{heroControls}</div>}
       </div>
 
@@ -234,6 +251,42 @@ export default function HeroBlock({
           {doorplateHandles}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * 거실 실내 날씨 번역 층. 입자 대신 빛으로 읽는다.
+ * - 비: 창가 흐린 빛 + 램프 온기
+ * - 눈: 창가 밝은 반사 + 바닥 반사 띠
+ * - 안개: 창가에 뿌옇게 번진 빛 (실내에 안개 띠를 깔지 않는다)
+ * - 맑음(낮): 기울어 들어오는 햇살 띠 / 흐림: 부드러운 창빛
+ * - 밤: 날씨와 무관하게 램프 온기가 주인공, 창빛은 차갑게 가라앉는다
+ * 그라데이션 2~4겹뿐이라 모바일에서도 가볍고, 움직임은 opacity·transform만 쓴다.
+ * 세부 색·세기·애니메이션은 globals.css의 .cn-indoor-* 규칙이 맡는다.
+ */
+function IndoorWeatherLight({
+  condition,
+  timeOfDay,
+  paused,
+}: {
+  condition: WeatherInfo['condition']
+  timeOfDay: TimeOfDay | null
+  paused: boolean
+}) {
+  return (
+    <div
+      aria-hidden
+      className={`cn-indoor-weather${paused ? ' cn-indoor-paused' : ''}`}
+      data-condition={condition}
+      data-time={timeOfDay ?? undefined}
+    >
+      <span className="cn-indoor-window" />
+      {condition === 'clear' && timeOfDay !== 'night' && (
+        <span className="cn-indoor-shaft" />
+      )}
+      {condition === 'snow' && <span className="cn-indoor-floor" />}
+      <span className="cn-indoor-lamp" />
     </div>
   )
 }
