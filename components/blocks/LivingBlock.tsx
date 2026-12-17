@@ -10,7 +10,8 @@ import DiscoveryBlock, { DiscoveryItem } from './DiscoveryBlock'
 
 /**
  * LivingBlock — 거실 (구조 닫음)
- * Hero → (내 거실만) 거실에 남은 발견·자라는 씨앗 → 복도(가로: 이미지|글, Ring 없음) → 최신글 brick
+ * Hero → (내 거실만) 거실에 남은 발견·자라는 씨앗 → 복도(문|최신글 발견, Ring 없음)
+ * → 거실에 모인 글 brick (복도에서 이미 만난 방별 최신글은 제외)
  * 발견·씨앗은 마당과 같은 층을 재사용한다. 이웃 거실에는 넘기지 않는다.
  * 문패 CTA = 방 만들기
  */
@@ -92,7 +93,21 @@ export default function LivingBlock({
     return <div style={styles.loading}>🛋️</div>
   }
 
-  // 진입 stagger: 히어로→발견/씨앗→복도→최신글 순차 등장 (90ms 간격).
+  // 복도 슬라이드에서 이미 발견한 방별 최신글은 아래 목록에서 뺀다(같은 사진 중복 방지).
+  // 예시글도 같은 규칙: 방별 최신 예시는 복도에서, 나머지는 아래에서 만난다.
+  const corridorLatestIds = new Set(
+    corridor.flatMap((chip) =>
+      (chip.rooms || [])
+        .map((room) => room.latestPost?.id)
+        .filter((id): id is string => !!id),
+    ),
+  )
+  const gatheredPosts = roomViews.filter((post) => !corridorLatestIds.has(post.id))
+  // 원래 글이 있었는데 전부 복도에서 만난 경우 섹션을 숨긴다(빈 풍경으로 오해 방지).
+  // 글이 아예 없으면 기존 조용한 거실 풍경을 그대로 보여준다.
+  const hideGathered = roomViews.length > 0 && gatheredPosts.length === 0
+
+  // 진입 stagger: 히어로→발견/씨앗→복도→모인 글 순차 등장 (90ms 간격).
   // 발견이 늦게 도착해도 카드 자체 등장 모션이 있어 래퍼 지연은 고정한다.
   const sectionDelay = (step: number) => ({ animationDelay: `${step * 90}ms` })
 
@@ -125,7 +140,7 @@ export default function LivingBlock({
         )}
       </div>
 
-      {/* 복도: PC 가로(이미지|글) · Ring 없음 · 방이름+썸네일 */}
+      {/* 복도: 문(문패·등불) + 방 최신글 발견 · PC 가로(문|글) · Ring 없음 · 아래 방 문 줄 */}
       <div className="cn-living-section" style={sectionDelay(2)}>
         <NeighborContentBlock
           tier="invite"
@@ -142,12 +157,13 @@ export default function LivingBlock({
         />
       </div>
 
+      {!hideGathered && (
       <div className="cn-living-section" style={sectionDelay(3)}>
       <MyContentBlock
-        title="최신글"
+        title="거실에 모인 글"
         layout="brick"
         pageMotion
-        posts={roomViews}
+        posts={gatheredPosts}
         onPostClick={onPostClick}
         onCommentClick={onCommentClick}
         showInterest={showInterest}
@@ -162,6 +178,7 @@ export default function LivingBlock({
         emptyVariant="quiet"
         />
       </div>
+      )}
     </div>
   )
 }

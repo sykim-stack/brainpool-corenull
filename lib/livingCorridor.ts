@@ -8,7 +8,7 @@ export interface CorridorRoomStats {
   commentCount?: number
   /** 최신 글/댓글 중 더 최근 시각 (ISO). 없으면 null = 조용한 방 */
   lastActivityAt?: string | null
-  /** 최신 글의 meta.media */
+  /** (미사용) 과거 커버 폴백용 최신 글 meta.media — 커버는 이제 '방 문'이라 글 사진을 쓰지 않는다 */
   latestPostMedia?: unknown
 }
 
@@ -41,11 +41,13 @@ export function sortRoomsByCreated<T extends { id?: string; created_at?: string 
 
 /**
  * 방 행 + 활동 통계 → 복도 슬롯 메타.
- * 커버: 최신 글 이미지 > 방 고유 이미지(cover_image_url) > null(컴포넌트가 방 id 고정 공용 이미지로 채움)
+ * 커버는 '방 문'이다: 방 고유 이미지(cover_image_url)만 쓰고, 없으면 null
+ * (컴포넌트가 방 id 고정 공용 복도 이미지로 채움). 최신 글 사진은 커버로
+ * 쓰지 않는다 — 그 사진은 슬라이드 안 최신글 미리보기에서 발견한다.
  */
 export function corridorRoomMeta(rm: any, stats: CorridorRoomStats) {
   return {
-    coverUrl: latestPostImageUrl(stats.latestPostMedia) || rm.cover_image_url || null,
+    coverUrl: rm.cover_image_url || null,
     visibility: (rm.visibility as string) || null,
     isSeed: !!(rm.seed_mode || rm.room_type === 'seed'),
     roomCreatedAt: (rm.created_at as string) || null,

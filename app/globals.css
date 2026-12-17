@@ -314,6 +314,28 @@ body {
 .cn-alley-slide { flex: 0 0 100%; min-width: 0; }
 .cn-alley-slide[aria-hidden="true"] { pointer-events: none; }
 
+/* 거실 복도 전용: 걷는 느낌 — 다음 방 문이 살짝 보이는 peek.
+   골목(마당) 슬라이드는 위 기본 규칙 그대로, 복도 클래스에만 적용한다.
+   슬라이드 88% + 간격 12px, 비활성 방은 흐리게 물러난다. */
+.cn-corridor-track { gap: 12px; }
+.cn-corridor-slide {
+  flex: 0 0 88%;
+  transition: opacity 0.45s ease, filter 0.45s ease;
+}
+.cn-corridor-slide[aria-hidden="true"] {
+  opacity: 0.45;
+  filter: saturate(0.65);
+}
+/* 모바일 복도: 문 높이를 줄여 문+최신글이 한 화면 흐름에 들어오게.
+   데스크톱은 기존 가로(문|글) 높이 그대로. */
+@media (max-width: 767px) {
+  .cn-corridor-door { height: 150px !important; }
+  .cn-corridor-post { height: 300px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-corridor-slide { transition: none; }
+}
+
 /* 창문 불: 공개방 최신 글 시각 기준.
    bright = 3일 이내, warm = 14일 이내, dim = 60일 이내, dark = 그 이상/글 없음 */
 .cn-window-light {
