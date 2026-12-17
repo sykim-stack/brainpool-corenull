@@ -92,48 +92,61 @@ export default function LivingBlock({
     return <div style={styles.loading}>🛋️</div>
   }
 
+  // 진입 stagger: 히어로→발견/씨앗→복도→최신글 순차 등장 (90ms 간격).
+  // 발견이 늦게 도착해도 카드 자체 등장 모션이 있어 래퍼 지연은 고정한다.
+  const sectionDelay = (step: number) => ({ animationDelay: `${step * 90}ms` })
+
   return (
     <div>
       {/* 거실은 안: 날씨 입자 대신 창가 빛·램프 온기로 번역한다 */}
-      <HeroBlock
-        variant="living"
-        background={background}
-        ring={ring}
-        avatar={avatar}
-        doorplate={doorplate}
-        heroControls={heroControls}
-        avatarControls={avatarControls}
-        doorplateHandles={doorplateHandles}
-      />
+      <div className="cn-living-section" style={sectionDelay(0)}>
+        <HeroBlock
+          variant="living"
+          background={background}
+          ring={ring}
+          avatar={avatar}
+          doorplate={doorplate}
+          heroControls={heroControls}
+          avatarControls={avatarControls}
+          doorplateHandles={doorplateHandles}
+        />
+      </div>
 
       {/* 내 거실에만 남은 것: 발견 층 + 씨앗 성장 (히어로 아래, 복도 위) */}
-      <DiscoveryBlock
-        title="✨ 거실에 남은 발견"
-        discoveries={discoveries}
-        onDismiss={onDiscoveryDismiss}
-        onClick={onDiscoveryClick}
-      />
-      {seedRooms.length > 0 && (
-        <SeedGrowthBlock seedRooms={seedRooms} onRoomClick={onSeedRoomClick} />
-      )}
+      <div className="cn-living-section" style={sectionDelay(1)}>
+        <DiscoveryBlock
+          title="✨ 거실에 남은 발견"
+          discoveries={discoveries}
+          onDismiss={onDiscoveryDismiss}
+          onClick={onDiscoveryClick}
+        />
+        {seedRooms.length > 0 && (
+          <SeedGrowthBlock seedRooms={seedRooms} onRoomClick={onSeedRoomClick} />
+        )}
+      </div>
 
       {/* 복도: PC 가로(이미지|글) · Ring 없음 · 방이름+썸네일 */}
-      <NeighborContentBlock
-        tier="invite"
-        mode="neighbor"
-        neighbors={corridor}
-        roomsPerPage={1}
-        showRoomThumbnails
-        emptyLabel="아직 방이 없어요"
-        onNeighborClick={(id) => onCorridorHouseClick?.(id)}
-        onPostClick={onPostClick}
-        onRoomClick={onCorridorRoomClick}
-        quietRoomCtaLabel={corridorQuietCtaLabel}
-      />
+      <div className="cn-living-section" style={sectionDelay(2)}>
+        <NeighborContentBlock
+          tier="invite"
+          mode="neighbor"
+          neighbors={corridor}
+          roomsPerPage={1}
+          showRoomThumbnails
+          roomChangeFade
+          emptyLabel="아직 방이 없어요"
+          onNeighborClick={(id) => onCorridorHouseClick?.(id)}
+          onPostClick={onPostClick}
+          onRoomClick={onCorridorRoomClick}
+          quietRoomCtaLabel={corridorQuietCtaLabel}
+        />
+      </div>
 
+      <div className="cn-living-section" style={sectionDelay(3)}>
       <MyContentBlock
         title="최신글"
         layout="brick"
+        pageMotion
         posts={roomViews}
         onPostClick={onPostClick}
         onCommentClick={onCommentClick}
@@ -147,7 +160,8 @@ export default function LivingBlock({
         emptyLabel={latestEmptyLabel || '아직 조용한 거실이에요'}
         emptySubLabel={latestEmptySubLabel}
         emptyVariant="quiet"
-      />
+        />
+      </div>
     </div>
   )
 }

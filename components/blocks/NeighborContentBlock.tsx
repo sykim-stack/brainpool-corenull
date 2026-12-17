@@ -58,6 +58,8 @@ export interface NeighborContentBlockProps {
   onEmptyCta?: () => void
   /** 거실 전용: 방 이름 · 썸네일 · Ring 없이 복도 이미지만 */
   showRoomThumbnails?: boolean
+  /** 거실 복도 전용: 방 전환 시 글 영역 페이드 (골목은 기존 슬라이드만) */
+  roomChangeFade?: boolean
 }
 
 const TIER_LABEL: Record<string, string> = { public: '골목', invite: '복도' }
@@ -179,9 +181,12 @@ export default function NeighborContentBlock({
   emptyCtaLabel,
   onEmptyCta,
   showRoomThumbnails = false,
+  roomChangeFade = false,
 }: NeighborContentBlockProps) {
   const [neighborIdx, setNeighborIdx] = useState(0)
   const [roomIdx, setRoomIdx] = useState(0)
+  // 첫 진입에는 섹션 stagger만, 방을 바꾼 뒤부터 글 영역 페이드를 켠다
+  const [roomChanged, setRoomChanged] = useState(false)
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
   // 스와이프로 골목을 넘긴 직후 따라오는 click이 집 이동으로 오작동하지 않게 막는다
   const swipeSuppressUntilRef = useRef(0)
@@ -216,6 +221,7 @@ export default function NeighborContentBlock({
 
   const goRoom = (dir: -1 | 1) => {
     if (rooms.length <= step) return
+    if (roomChangeFade) setRoomChanged(true)
     setRoomIdx((i) => {
       const page = Math.floor(i / step)
       const next = (page + dir + roomPageCount) % roomPageCount
@@ -405,7 +411,10 @@ export default function NeighborContentBlock({
                           ...styles.roomThumbnailOnCover,
                           ...(selected ? styles.roomThumbnailOnCoverActive : {}),
                         }}
-                        onClick={() => setRoomIdx(index)}
+                        onClick={() => {
+                          if (roomChangeFade && index !== activeRoomIndex) setRoomChanged(true)
+                          setRoomIdx(index)
+                        }}
                       >
                         <img src={image} alt="" style={styles.roomThumbnailImage} />
                           <span
@@ -431,7 +440,14 @@ export default function NeighborContentBlock({
 
           {(postA || !postB) && (
             <div style={styles.colPost}>
-              <div style={styles.postFrame}>
+              <div
+                style={styles.postFrame}
+                className={
+                  roomChangeFade && roomChanged && isActive
+                    ? 'cn-corridor-post-fade'
+                    : undefined
+                }
+              >
                 {roomA && !isLivingCorridor && (
                   <div style={styles.roomTagOverlay}>{roomA.roomName}</div>
                 )}

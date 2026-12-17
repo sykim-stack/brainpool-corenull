@@ -28,6 +28,8 @@ export interface MyContentBlockProps {
   showHouseName?: boolean
   emptySeedCtaLabel?: string
   onEmptySeedCta?: () => void
+  /** 거실 최신글 전용: 페이지 전환 시 방향 모션 (다른 화면은 기존 동작 유지) */
+  pageMotion?: boolean
 }
 
 export default function MyContentBlock({
@@ -49,8 +51,11 @@ export default function MyContentBlock({
   showHouseName = true,
   emptySeedCtaLabel,
   onEmptySeedCta,
+  pageMotion = false,
 }: MyContentBlockProps) {
   const [page, setPage] = useState(0)
+  // 첫 진입에는 섹션 stagger만 보이고, 페이지를 넘긴 뒤부터 방향 모션을 켠다
+  const [pageDir, setPageDir] = useState<'next' | 'prev' | null>(null)
   const [wide, setWide] = useState(false)
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
 
@@ -72,6 +77,11 @@ export default function MyContentBlock({
   const pageCount = isBrick ? Math.max(1, Math.ceil(source.length / pageSize)) : 1
   const needsSwipe = isBrick && source.length > pageSize
   const hasSamplePosts = source.some((post) => post.isSample)
+
+  const turnPage = (dir: -1 | 1) => {
+    if (pageMotion) setPageDir(dir > 0 ? 'next' : 'prev')
+    setPage((p) => (p + dir + pageCount) % pageCount)
+  }
 
   useEffect(() => {
     if (page >= pageCount) setPage(Math.max(0, pageCount - 1))
@@ -121,7 +131,7 @@ export default function MyContentBlock({
               <button
                 type="button"
                 style={styles.headerArrow}
-                onClick={() => setPage((p) => (p - 1 + pageCount) % pageCount)}
+                onClick={() => turnPage(-1)}
                 aria-label="이전"
               >
                 ‹
@@ -129,7 +139,7 @@ export default function MyContentBlock({
               <button
                 type="button"
                 style={styles.headerArrow}
-                onClick={() => setPage((p) => (p + 1) % pageCount)}
+                onClick={() => turnPage(1)}
                 aria-label="다음"
               >
                 ›
@@ -182,12 +192,16 @@ export default function MyContentBlock({
             if (touchStartX == null || !needsSwipe) return
             const dx = (e.changedTouches[0]?.clientX ?? touchStartX) - touchStartX
             if (Math.abs(dx) > 40) {
-              setPage((p) => (dx < 0 ? (p + 1) % pageCount : (p - 1 + pageCount) % pageCount))
+              turnPage(dx < 0 ? 1 : -1)
             }
             setTouchStartX(null)
           }}
         >
-          <div className="cn-brick">
+          <div
+            key={pageMotion ? safePage : undefined}
+            className={pageMotion && pageDir ? 'cn-brick cn-living-page' : 'cn-brick'}
+            data-dir={pageMotion && pageDir ? pageDir : undefined}
+          >
             {brickRows.map((row, ri) => (
               <div
                 key={ri}
@@ -213,7 +227,7 @@ export default function MyContentBlock({
               <button
                 type="button"
                 style={styles.pagerBtn}
-                onClick={() => setPage((p) => (p - 1 + pageCount) % pageCount)}
+                onClick={() => turnPage(-1)}
                 aria-label="이전 기록"
               >
                 ‹ 이전
@@ -230,7 +244,7 @@ export default function MyContentBlock({
                   ...styles.pagerBtn,
                   ...styles.pagerBtnPrimary,
                 }}
-                onClick={() => setPage((p) => (p + 1) % pageCount)}
+                onClick={() => turnPage(1)}
                 aria-label="다음 기록"
               >
                 다음 ›
