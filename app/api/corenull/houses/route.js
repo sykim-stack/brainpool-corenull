@@ -208,6 +208,31 @@ const handleDiscover = async (req, traceId) => {
   // 광장은 한 번 보고 끝나는 목록이 아니라 골목을 계속 걷는 공간이다.
   // 화면에는 현재 한 명만 크게 보이고 아래 선택기에서 나머지를 탐색한다.
   const candidates = (houses || []).filter((h) => !exclude.has(h.id)).slice(0, 24)
+
+  // 나이테를 마당과 같은 기준(방 수·수락된 이웃 수)으로 그릴 수 있게 붙여준다.
+  if (candidates.length > 0) {
+    const ids = candidates.map((h) => h.id)
+    const [{ data: roomRows }, { data: neighborRows }] = await Promise.all([
+      supabase.from('corenull_rooms').select('house_id').in('house_id', ids),
+      supabase
+        .from('corenull_neighbors')
+        .select('house_a_id, house_b_id')
+        .eq('status', 'accepted')
+        .or(`house_a_id.in.(${ids.join(',')}),house_b_id.in.(${ids.join(',')})`),
+    ])
+    const roomCount = {}
+    for (const r of roomRows || []) roomCount[r.house_id] = (roomCount[r.house_id] || 0) + 1
+    const neighborCount = {}
+    for (const n of neighborRows || []) {
+      neighborCount[n.house_a_id] = (neighborCount[n.house_a_id] || 0) + 1
+      neighborCount[n.house_b_id] = (neighborCount[n.house_b_id] || 0) + 1
+    }
+    for (const h of candidates) {
+      h.room_count = roomCount[h.id] || 0
+      h.neighbor_count = neighborCount[h.id] || 0
+    }
+  }
+
   return Response.json({ data: candidates, traceId })
 }
 
@@ -236,7 +261,7 @@ const handleNeighborsList = async (req, traceId) => {
   if (otherIds.length > 0) {
     const { data: houses } = await supabase
       .from('corenull_houses')
-      .select('id, title, primary_language, avatar_url, yard_image_url, living_image_url')
+      .select('id, title, primary_language, avatar_url, yard_image_url, living_image_url, created_at')
       .in('id', otherIds)
     housesMap = Object.fromEntries((houses || []).map((h) => [h.id, h]))
   }
