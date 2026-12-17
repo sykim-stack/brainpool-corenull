@@ -177,7 +177,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-.cn-brick-row .cn-post-card > * {
+.cn-brick-row .cn-post-card > *:not(.cn-apply-neighbor-btn) {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -191,7 +191,7 @@ body {
   max-height: none;
   min-height: var(--cn-post-card-h);
 }
-.cn-brick-row .cn-post-card:has([data-comment-open="true"]) > * {
+.cn-brick-row .cn-post-card:has([data-comment-open="true"]) > *:not(.cn-apply-neighbor-btn) {
   height: auto;
   overflow: visible;
 }
