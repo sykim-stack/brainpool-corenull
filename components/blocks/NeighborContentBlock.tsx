@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import PostBlock, { PostBlockData } from '@/components/blocks/PostBlock'
 import RingBlock, { RingData } from './RingBlock'
 import { roomCorridorCoverUrlForRoom } from '@/lib/corridorImages'
-import { latestPostImageUrl } from '@/lib/livingCorridor'
 import { buildHouseRingData } from '@/lib/houseRings'
 import { seedGrowth } from './SeedGrowthBlock'
 
@@ -56,7 +55,7 @@ export interface NeighborContentBlockProps {
   emptyLabel?: string
   emptyCtaLabel?: string
   onEmptyCta?: () => void
-  /** 거실 전용: 방 이름 · 썸네일 · Ring 없이 복도 이미지만 */
+  /** 거실 전용: 문패·방 문 줄 · Ring 없이 복도 문 이미지만 */
   showRoomThumbnails?: boolean
   /** 거실 복도 전용: 방 전환 시 글 영역 페이드 (골목은 기존 슬라이드만) */
   roomChangeFade?: boolean
@@ -107,13 +106,12 @@ const LIGHT_LABEL: Record<WindowLightLevel, string> = {
   dark: '아직 조용한 방',
 }
 
-/** 방 커버: 슬롯 커버(최신 글 이미지/방 고유 이미지) > 최신 글 이미지 > 방 id 고정 공용 이미지 */
+/**
+ * 방 커버는 '방 문': 슬롯 커버(방 고유 cover_image_url) > 방 id 고정 공용 복도 이미지.
+ * 최신 글 사진은 커버로 쓰지 않는다 — 슬라이드 안 최신글 미리보기에서 발견한다.
+ */
 function resolveRoomCover(room: NeighborRoomSlot): string {
-  return (
-    room.coverUrl ||
-    latestPostImageUrl(room.latestPost?.media) ||
-    roomCorridorCoverUrlForRoom(room.roomId)
-  )
+  return room.coverUrl || roomCorridorCoverUrlForRoom(room.roomId)
 }
 
 function visibilityLabel(room: NeighborRoomSlot): string | null {
@@ -209,8 +207,6 @@ export default function NeighborContentBlock({
 
   const roomPageCount = Math.max(1, Math.ceil(rooms.length / step) || 1)
   const roomPage = Math.min(Math.floor(roomIdx / step), roomPageCount - 1)
-  const roomA = rooms[roomPage * step]
-
   const navigateRooms = neighbors.length <= 1 && rooms.length > step
 
 
@@ -267,6 +263,10 @@ export default function NeighborContentBlock({
       : null
 
   const isLivingCorridor = showRoomThumbnails || tier === 'invite'
+  // 걷는 느낌: 복도에서만 다음 방 문이 살짝 보이는 peek (골목 슬라이드는 그대로).
+  // 방이 하나뿐이면 엿볼 다음 문이 없으니 전체 폭으로 둔다.
+  const corridorPeek =
+    isLivingCorridor && (navigateRooms ? roomPageCount > 1 : neighbors.length > 1)
 
 
   const renderAlleyRow = (
@@ -310,12 +310,12 @@ export default function NeighborContentBlock({
         : '이웃집으로 이동'
     return (
         <div
-          className="cn-alley-row"
+          className={isLivingCorridor ? 'cn-alley-row cn-corridor-row' : 'cn-alley-row'}
           data-posts={(postA || !postB ? 1 : 0) + (postB ? 1 : 0)}
           onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
           onTouchEnd={handleTouchEnd}
         >
-          <div style={styles.col1}>
+          <div style={styles.col1} className={isLivingCorridor ? 'cn-corridor-door' : undefined}>
             <div
               style={{
                 ...styles.cover,
@@ -390,56 +390,21 @@ export default function NeighborContentBlock({
                 </button>
               )}
 
-              {isLivingCorridor && rooms.length > 0 && (
-                <div
-                  style={styles.roomThumbnailsOnCover}
-                  aria-label="방 선택"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {rooms.map((room, index) => {
-                    const image = resolveRoomCover(room)
-                      const selected = index === activeRoomIndex
-                      const thumbLight = roomLightLevel(room)
-                    return (
-                      <button
-                        key={room.roomId}
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={`${room.isSample ? '예시 ' : ''}${room.roomName} 선택 · ${LIGHT_LABEL[thumbLight]}`}
-                        title={`${room.roomName} · ${roomMetaChips(room).join(' · ')}`}
-                        style={{
-                          ...styles.roomThumbnailOnCover,
-                          ...(selected ? styles.roomThumbnailOnCoverActive : {}),
-                        }}
-                        onClick={() => {
-                          if (roomChangeFade && index !== activeRoomIndex) setRoomChanged(true)
-                          setRoomIdx(index)
-                        }}
-                      >
-                        <img src={image} alt="" style={styles.roomThumbnailImage} />
-                          <span
-                            className="cn-room-lantern-dot"
-                            data-level={thumbLight}
-                            aria-hidden="true"
-                          />
-                        <span
-                          style={{
-                            ...styles.roomThumbnailNameOnCover,
-                            ...(selected ? styles.roomThumbnailNameActive : {}),
-                          }}
-                        >
-                          {room.isSample ? `예시 · ${room.roomName}` : room.roomName}
-                        </span>
-                      </button>
-                    )
-                  })}
+              {isLivingCorridor && roomA && (
+                <div style={styles.doorPlate} aria-hidden="true">
+                  <span style={styles.doorPlateName}>{roomA.roomName}</span>
+                  <span style={styles.doorPlateChips}>
+                    {roomMetaChips(roomA).map((chip) => (
+                      <span key={chip} style={styles.doorPlateChip}>{chip}</span>
+                    ))}
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
           {(postA || !postB) && (
-            <div style={styles.colPost}>
+            <div style={styles.colPost} className={isLivingCorridor ? 'cn-corridor-post' : undefined}>
               <div
                 style={styles.postFrame}
                 className={
@@ -492,7 +457,7 @@ export default function NeighborContentBlock({
           )}
 
           {postB && (
-            <div style={styles.colPost}>
+            <div style={styles.colPost} className={isLivingCorridor ? 'cn-corridor-post' : undefined}>
               <div style={styles.postFrame}>
                 {roomB && (
                   <div style={styles.roomTagOverlay}>{roomB.roomName}</div>
@@ -568,28 +533,24 @@ export default function NeighborContentBlock({
             </>
           )}
 
-          {isLivingCorridor && roomA && (
-            <div style={styles.activeRoomTitleRow}>
-              <span style={styles.activeRoomTitle}>{roomA.roomName}</span>
-              {roomMetaChips(roomA).map((chip) => (
-                <span key={chip} style={styles.roomMetaChip}>{chip}</span>
-              ))}
-            </div>
-          )}
-
+          {/* 방 이름·메타는 문 위 문패가 보여준다 (활성 방 제목 줄 중복 제거) */}
           <div
-            className="cn-alley-viewport"
+            className={isLivingCorridor ? 'cn-alley-viewport cn-corridor-viewport' : 'cn-alley-viewport'}
             onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
             onTouchEnd={handleTouchEnd}
           >
             <div
-              className="cn-alley-track"
-              style={{ transform: `translateX(-${slideIndex * 100}%)` }}
+              className={corridorPeek ? 'cn-alley-track cn-corridor-track' : 'cn-alley-track'}
+              style={{
+                transform: corridorPeek
+                  ? `translateX(calc(-${slideIndex} * (88% + 12px)))`
+                  : `translateX(-${slideIndex * 100}%)`,
+              }}
             >
               {slides.map((slide, i) => (
                 <div
                   key={slide.key}
-                  className="cn-alley-slide"
+                  className={corridorPeek ? 'cn-alley-slide cn-corridor-slide' : 'cn-alley-slide'}
                   aria-hidden={i !== slideIndex}
                 >
                   {slide.node}
@@ -597,6 +558,47 @@ export default function NeighborContentBlock({
               ))}
             </div>
           </div>
+
+          {isLivingCorridor && rooms.length > 0 && (
+            <div style={styles.roomThumbnails} aria-label="방 문 줄">
+              {rooms.map((room, index) => {
+                const selected = index === roomPage * step
+                const thumbLight = roomLightLevel(room)
+                return (
+                  <button
+                    key={room.roomId}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={`${room.isSample ? '예시 ' : ''}${room.roomName} 방으로 이동 · ${LIGHT_LABEL[thumbLight]}`}
+                    title={`${room.roomName} · ${roomMetaChips(room).join(' · ')}`}
+                    style={{
+                      ...styles.roomThumbnail,
+                      ...(selected ? styles.roomThumbnailActive : {}),
+                    }}
+                    onClick={() => {
+                      if (roomChangeFade && index !== roomPage * step) setRoomChanged(true)
+                      setRoomIdx(index)
+                    }}
+                  >
+                    <img src={resolveRoomCover(room)} alt="" style={styles.roomThumbnailImage} />
+                    <span
+                      className="cn-room-lantern-dot"
+                      data-level={thumbLight}
+                      aria-hidden="true"
+                    />
+                    <span
+                      style={{
+                        ...styles.roomThumbnailName,
+                        ...(selected ? styles.roomThumbnailNameActive : {}),
+                      }}
+                    >
+                      {room.isSample ? `예시 · ${room.roomName}` : room.roomName}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           {roomPageCount > 1 && !isLivingCorridor && (
             <div className="cn-alley-dots">
@@ -732,31 +734,6 @@ const styles: Record<string, React.CSSProperties> = {
     height: ALLEY_FRAME_HEIGHT,
     overflow: 'hidden',
   },
-  activeRoomTitleRow: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    padding: '0 2px 8px',
-  },
-  activeRoomTitle: {
-    fontSize: 13,
-    fontWeight: 600,
-    color: '#5C4A35',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    maxWidth: '100%',
-  },
-  roomMetaChip: {
-    fontSize: 10,
-    color: '#8A6F52',
-    background: '#FFF7E8',
-    border: '1px solid rgba(193,127,60,0.18)',
-    borderRadius: 999,
-    padding: '2px 7px',
-    whiteSpace: 'nowrap',
-  },
   quietRoomCta: {
     position: 'relative',
     zIndex: 1,
@@ -780,22 +757,8 @@ const styles: Record<string, React.CSSProperties> = {
     scrollbarWidth: 'none',
     boxSizing: 'border-box',
   },
-  roomThumbnailsOnCover: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 3,
-    display: 'flex',
-    gap: 8,
-    overflowX: 'auto',
-    padding: '10px 10px 12px',
-    WebkitOverflowScrolling: 'touch',
-    scrollbarWidth: 'none',
-    background: 'linear-gradient(180deg, transparent 0%, rgba(28,18,8,0.5) 100%)',
-    boxSizing: 'border-box',
-  },
   roomThumbnail: {
+    position: 'relative',
     flex: '0 0 76px',
     minWidth: 0,
     display: 'flex',
@@ -809,30 +772,9 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     textAlign: 'left',
   },
-  roomThumbnailOnCover: {
-    position: 'relative',
-    flex: '0 0 72px',
-    minWidth: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 3,
-    padding: 3,
-    border: '2px solid transparent',
-    borderRadius: 10,
-    background: 'rgba(254,252,248,0.9)',
-    cursor: 'pointer',
-    textAlign: 'left',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
-  },
   roomThumbnailActive: {
     borderColor: '#C17F3C',
     background: '#FFF9EF',
-  },
-  roomThumbnailOnCoverActive: {
-    borderColor: '#FEFCF8',
-    background: '#FEFCF8',
-    boxShadow: '0 0 0 2px #C17F3C, 0 2px 8px rgba(0,0,0,0.2)',
   },
   roomThumbnailImage: {
     display: 'block',
@@ -849,16 +791,51 @@ const styles: Record<string, React.CSSProperties> = {
     whiteSpace: 'nowrap',
     fontSize: 10,
     color: '#9A8470',
+    textAlign: 'center',
   },
-  roomThumbnailNameOnCover: {
-    display: 'block',
-    width: '100%',
+  // 문패: 문(커버) 위에 방 이름 + 메타 칩. 클릭은 문 버튼으로 통과시킨다.
+  doorPlate: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+    right: 48,
+    zIndex: 3,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 5,
+    padding: '9px 12px',
+    borderRadius: 12,
+    background: 'rgba(254,249,240,0.88)',
+    border: '1px solid rgba(92,61,46,0.16)',
+    boxShadow: '0 2px 10px rgba(44,24,16,0.14)',
+    backdropFilter: 'blur(6px)',
+    pointerEvents: 'none',
+    boxSizing: 'border-box',
+  },
+  doorPlateName: {
+    fontFamily: "'Noto Serif KR', serif",
+    fontSize: 15,
+    fontWeight: 600,
+    color: '#2C1810',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+    maxWidth: '100%',
+  },
+  doorPlateChips: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  doorPlateChip: {
     fontSize: 10,
-    color: '#5C4A35',
-    textAlign: 'center',
+    color: '#8A6F52',
+    background: 'rgba(255,247,232,0.9)',
+    border: '1px solid rgba(193,127,60,0.22)',
+    borderRadius: 999,
+    padding: '2px 7px',
+    whiteSpace: 'nowrap',
   },
   roomThumbnailNameActive: { color: '#2C1810', fontWeight: 600 },
   cover: {
