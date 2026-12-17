@@ -4,6 +4,7 @@ import { getSupabase } from '@/lib/supabase'
 import LivingPageClient from './LivingPageClient'
 import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
 import { countAcceptedNeighbors } from '@/lib/houseNeighbors'
+import { mapSeedRooms } from '@/lib/seedRooms'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -28,6 +29,8 @@ type LivingInitialData = {
   roomCount: number
   /** 마당과 같은 기준의 수락 이웃 수 (나이테·문패) */
   neighborCount: number
+  /** 내 거실 씨앗 성장 표시용 (seed_mode 방만) */
+  seedRooms: any[]
   bookmarks: any[]
 }
 
@@ -98,6 +101,7 @@ export default async function LivingPage() {
           roomViews: [],
           roomCount: 0,
           neighborCount: 0,
+          seedRooms: [],
           bookmarks,
         }}
       />
@@ -226,6 +230,7 @@ export default async function LivingPage() {
         roomViews: views,
         roomCount,
         neighborCount,
+        seedRooms: mapSeedRooms(rooms),
         bookmarks,
       }}
     />

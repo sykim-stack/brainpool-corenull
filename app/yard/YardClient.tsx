@@ -18,21 +18,8 @@ import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import { createYardSampleView } from '@/lib/livingSamples'
 import { setActiveHouseId } from '@/lib/activeHouse'
-
-const OPPORTUNITY_LABEL: Record<string, string> = {
-  'nudge.seed.owner': '🌱 씨앗이 기다리고 있어요',
-  'celebrate.achievement': '🍎 씨앗이 열매가 됐어요',
-  'suggest.translation.help': '💬 번역 도움이 필요하신가요?',
-}
-
-function mapOpportunities(items: any[]): DiscoveryItem[] {
-  return (items || []).slice(0, 3).map((item: any) => ({
-    id: item.id,
-    label: OPPORTUNITY_LABEL[item.opportunity_type] || '발견',
-    houseId: item.payload?.house_id || undefined,
-    roomId: item.payload?.room_id || undefined,
-  }))
-}
+import { mapOpportunities, dismissDiscovery } from '@/lib/discoveries'
+import { mapSeedRooms } from '@/lib/seedRooms'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -190,11 +177,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
 
   const handleDiscoveryDismiss = useCallback((id: string) => {
     setDiscoveries((prev) => prev.filter((d) => d.id !== id))
-    fetch('/api/corenull/opportunities', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ opportunity_id: id }),
-    }).catch(() => {})
+    dismissDiscovery(id)
   }, [])
 
   // 클라이언트 폴백 로딩 (서버 데이터 없을 때만)
@@ -591,14 +574,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
           onInterestClick={handleInterest}
           enableInlineComment
           ownerKey={ownerKey}
-          seedRooms={rooms
-            .filter((rm: any) => rm.seed_mode || rm.room_type === 'seed')
-            .map((rm: any) => ({
-              id: rm.id,
-              roomName: rm.room_name,
-              bloomDate: rm.bloom_date,
-              createdAt: rm.created_at,
-            }))}
+          seedRooms={mapSeedRooms(rooms)}
           onSeedRoomClick={(roomId) => router.push(`/rooms/${roomId}`)}
           onWriteClick={() => router.push('/write')}
           onInterestGoLibrary={() => router.push('/me/library')}

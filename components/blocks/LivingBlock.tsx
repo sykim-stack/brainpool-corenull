@@ -5,10 +5,13 @@ import MyContentBlock from './MyContentBlock'
 import NeighborContentBlock, { NeighborChip } from './NeighborContentBlock'
 import { PostBlockData } from './PostBlock'
 import { RingData } from './RingBlock'
+import SeedGrowthBlock, { SeedRoomInfo } from './SeedGrowthBlock'
+import DiscoveryBlock, { DiscoveryItem } from './DiscoveryBlock'
 
 /**
  * LivingBlock — 거실 (구조 닫음)
- * Hero → 복도(가로: 이미지|글, Ring 없음) → 최신글 brick
+ * Hero → (내 거실만) 거실에 남은 발견·자라는 씨앗 → 복도(가로: 이미지|글, Ring 없음) → 최신글 brick
+ * 발견·씨앗은 마당과 같은 층을 재사용한다. 이웃 거실에는 넘기지 않는다.
  * 문패 CTA = 방 만들기
  */
 
@@ -21,6 +24,13 @@ export interface LivingBlockProps {
   avatarControls?: React.ReactNode
   /** 마당과 같은 집 전환 손잡이 (문패 아래) */
   doorplateHandles?: React.ReactNode
+  /** 내 거실만: 마당과 같은 Opportunity (닫으면 소비되어 마당에도 남지 않음) */
+  discoveries?: DiscoveryItem[]
+  onDiscoveryDismiss?: (id: string) => void
+  onDiscoveryClick?: (item: DiscoveryItem) => void
+  /** 내 거실만: seed_mode 방 성장 표시 (마당 SeedGrowthBlock 재사용) */
+  seedRooms?: SeedRoomInfo[]
+  onSeedRoomClick?: (roomId: string) => void
   /** 최신글 빈 상태 풍경 문구 */
   latestEmptyLabel?: string
   latestEmptySubLabel?: string
@@ -55,6 +65,11 @@ export default function LivingBlock({
   heroControls,
   avatarControls,
   doorplateHandles,
+  discoveries = [],
+  onDiscoveryDismiss,
+  onDiscoveryClick,
+  seedRooms = [],
+  onSeedRoomClick,
   latestEmptyLabel,
   latestEmptySubLabel,
   corridor,
@@ -88,6 +103,17 @@ export default function LivingBlock({
         avatarControls={avatarControls}
         doorplateHandles={doorplateHandles}
       />
+
+      {/* 내 거실에만 남은 것: 발견 층 + 씨앗 성장 (히어로 아래, 복도 위) */}
+      <DiscoveryBlock
+        title="✨ 거실에 남은 발견"
+        discoveries={discoveries}
+        onDismiss={onDiscoveryDismiss}
+        onClick={onDiscoveryClick}
+      />
+      {seedRooms.length > 0 && (
+        <SeedGrowthBlock seedRooms={seedRooms} onRoomClick={onSeedRoomClick} />
+      )}
 
       {/* 복도: PC 가로(이미지|글) · Ring 없음 · 방이름+썸네일 */}
       <NeighborContentBlock
