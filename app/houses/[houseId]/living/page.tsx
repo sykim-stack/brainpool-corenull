@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supabaseServer'
 import { getSupabase } from '@/lib/supabase'
 import LivingClient from './LivingClient'
+import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -70,7 +71,12 @@ export default async function HouseLivingPage({
 
   const [hRes, rRes, bRes] = await Promise.all([
     supabase.from('corenull_houses').select('*').eq('id', houseId).single(),
-    supabase.from('corenull_rooms').select('*').eq('house_id', houseId),
+    supabase
+      .from('corenull_rooms')
+      .select('*')
+      .eq('house_id', houseId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true }),
     supabase.from('corenull_bookmarks').select('*').in('owner_key', ownerKeys),
   ])
 
@@ -142,7 +148,12 @@ export default async function HouseLivingPage({
     )
   }
 
-  const list = roomList
+  // 이웃 거실은 공개/이웃공개 방만 (클라이언트 폴백과 동일 기준), 정렬은 만든 순서 고정
+  const list = sortRoomsByCreated(
+    isOwner
+      ? roomList
+      : roomList.filter((rm: any) => rm.visibility === 'public' || rm.visibility === 'invite')
+  )
   const slots = await Promise.all(
     list.map(async (rm: any) => {
       const pd = await supabase
@@ -155,9 +166,37 @@ export default async function HouseLivingPage({
         .limit(20)
       const roomPosts = pd.data || []
       const latest = roomPosts[0]
+      // 복도 방 신호: 글/댓글 수와 최근 활동(글·댓글 중 최신)
+      const [postCountRes, commentRes] = await Promise.all([
+        supabase
+          .from('messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('room_id', rm.id)
+          .in('type', ['post', 'fruit'])
+          .not('meta', 'cs', '{"deleted":true}'),
+        supabase
+          .from('messages')
+          .select('created_at', { count: 'exact' })
+          .eq('room_id', rm.id)
+          .eq('type', 'comment')
+          .not('meta', 'cs', '{"deleted":true}')
+          .order('created_at', { ascending: false })
+          .limit(1),
+      ])
+      const lastActivityAt =
+        [latest?.created_at, commentRes.data?.[0]?.created_at]
+          .filter(Boolean)
+          .sort()
+          .reverse()[0] || null
       return {
         roomId: rm.id,
         roomName: rm.room_name,
+        ...corridorRoomMeta(rm, {
+          postCount: postCountRes.count ?? roomPosts.length,
+          commentCount: commentRes.count ?? 0,
+          lastActivityAt,
+          latestPostMedia: latest?.meta?.media,
+        }),
         posts: roomPosts.map((post: any) => ({
           id: post.id,
           content: post.content,

@@ -23,6 +23,9 @@ export interface LivingBlockProps {
   /** 복도용 — 보통 이 집 1칩 + rooms[] */
   corridor: NeighborChip[]
   onCorridorHouseClick?: (houseId: string) => void
+  /** 조용한 방 클릭: 내 거실=글쓰기, 이웃 거실=방 입장 */
+  onCorridorRoomClick?: (roomId: string) => void
+  corridorQuietCtaLabel?: string
 
   roomViews: PostBlockData[]
   onPostClick?: (postId: string, roomId?: string) => void
@@ -48,6 +51,8 @@ export default function LivingBlock({
   avatarControls,
   corridor,
   onCorridorHouseClick,
+  onCorridorRoomClick,
+  corridorQuietCtaLabel,
   roomViews,
   onPostClick,
   onCommentClick,
@@ -85,6 +90,8 @@ export default function LivingBlock({
         emptyLabel="아직 방이 없어요"
         onNeighborClick={(id) => onCorridorHouseClick?.(id)}
         onPostClick={onPostClick}
+        onRoomClick={onCorridorRoomClick}
+        quietRoomCtaLabel={corridorQuietCtaLabel}
       />
 
       <MyContentBlock

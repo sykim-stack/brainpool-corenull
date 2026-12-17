@@ -155,8 +155,9 @@ export function createLivingSampleView(ownerKey: string): LivingSampleView {
       content,
       // 샘플 게시물은 빈집의 분위기를 보여주는 화면 전용 이미지로 채운다.
       media: [{ type: 'image', url: `/samples/${sample.id}-${String((sampleImageIndex++ % sampleImageCount) + 1).padStart(2, '0')}.jpg` }],
-      // 화면에서는 실제 날짜 대신 '샘플 게시글'로 표시하며, 정렬 용도로만 고정 시각을 쓴다.
-      created_at: new Date(Date.UTC(2026, 0, 1, 0, 60 - roomIndex * 20 - index)).toISOString(),
+      // 화면에서는 실제 날짜 대신 '샘플 게시글'로 표시한다. 복도 등불이 살아 보이도록
+      // 최근 활동으로 보이게 상대 시각을 쓰고, 정렬 순서는 그대로 유지한다.
+      created_at: new Date(Date.now() - (roomIndex * 20 + index + 1) * 3600000).toISOString(),
       comment_count: 0,
       room_id: `sample-room-${room.id}`,
       isSample: true,
@@ -171,6 +172,13 @@ export function createLivingSampleView(ownerKey: string): LivingSampleView {
       roomName: room.name,
       coverUrl: room.coverUrl,
       latestPost: posts[0] || null,
+      visibility: 'public',
+      isSeed: roomIndex === 0,
+      roomCreatedAt: new Date(Date.now() - 20 * 86400000).toISOString(),
+      bloomDate: new Date(Date.now() + 20 * 86400000).toISOString(),
+      postCount: posts.length,
+      commentCount: 0,
+      lastActivityAt: posts[0]?.created_at || null,
     }
   })
   allPosts.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())

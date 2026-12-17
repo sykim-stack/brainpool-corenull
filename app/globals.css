@@ -353,6 +353,56 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cn-alley-track { transition: none; }
   .cn-window-light[data-level="bright"] { animation: none; }
+  .cn-room-lantern[data-level="bright"] { animation: none; }
+}
+
+/* 거실 복도 방 등불: 창문 불의 실내판. 방 최근 활동(글/댓글) 기준.
+   bright = 3일 이내(맥박), warm = 14일 이내, dim = 60일 이내, dark = 그 이상/활동 없음 */
+.cn-room-lantern {
+  position: absolute; top: 22px; right: 16px; z-index: 4;
+  width: 16px; height: 21px; border-radius: 8px;
+  pointer-events: none;
+  border: 1px solid rgba(92,61,46,0.35);
+}
+.cn-room-lantern::before {
+  content: ""; position: absolute; left: 50%; top: -15px;
+  width: 1px; height: 14px; background: rgba(60,44,30,0.55);
+}
+.cn-room-lantern[data-level="bright"] {
+  background: radial-gradient(ellipse at 50% 45%, #FFF6D8 0%, #FFC95C 58%, rgba(255,180,60,0.55) 100%);
+  box-shadow: 0 0 18px 8px rgba(255,190,80,0.75);
+  animation: cn-window-pulse 2.6s ease-in-out infinite;
+}
+.cn-room-lantern[data-level="warm"] {
+  background: radial-gradient(ellipse at 50% 45%, #FFEFC4 0%, #E8B96A 62%, rgba(232,185,106,0.45) 100%);
+  box-shadow: 0 0 12px 5px rgba(232,185,106,0.5);
+}
+.cn-room-lantern[data-level="dim"] {
+  background: radial-gradient(ellipse at 50% 45%, rgba(240,220,180,0.85) 0%, rgba(200,170,120,0.4) 100%);
+  box-shadow: 0 0 6px 2px rgba(200,170,120,0.28);
+}
+.cn-room-lantern[data-level="dark"] {
+  background: rgba(40,34,28,0.5);
+  box-shadow: inset 0 0 4px rgba(0,0,0,0.6);
+}
+/* 방 썸네일 위 작은 등불 점 */
+.cn-room-lantern-dot {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid rgba(254,252,248,0.95);
+  pointer-events: none;
+}
+.cn-room-lantern-dot[data-level="bright"] {
+  background: #FFC95C; box-shadow: 0 0 8px 3px rgba(255,190,80,0.8);
+}
+.cn-room-lantern-dot[data-level="warm"] {
+  background: #E8B96A; box-shadow: 0 0 6px 2px rgba(232,185,106,0.55);
+}
+.cn-room-lantern-dot[data-level="dim"] {
+  background: rgba(220,195,150,0.9); box-shadow: 0 0 3px 1px rgba(200,170,120,0.35);
+}
+.cn-room-lantern-dot[data-level="dark"] {
+  background: rgba(40,34,28,0.65);
 }
 
 /* 씨앗 성장 + 빈 공간 (마당 생명감 3단계) */
