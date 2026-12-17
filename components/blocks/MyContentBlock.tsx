@@ -30,6 +30,10 @@ export interface MyContentBlockProps {
   onEmptySeedCta?: () => void
   /** 거실 최신글 전용: 페이지 전환 시 방향 모션 (다른 화면은 기존 동작 유지) */
   pageMotion?: boolean
+  /** 광장 벽돌 전용: 카드에서 바로 이웃 신청 (post.house_id 기준) */
+  onApplyNeighbor?: (houseId: string) => void
+  applyLoadingHouseId?: string | null
+  pendingHouseIds?: string[]
 }
 
 export default function MyContentBlock({
@@ -52,6 +56,9 @@ export default function MyContentBlock({
   emptySeedCtaLabel,
   onEmptySeedCta,
   pageMotion = false,
+  onApplyNeighbor,
+  applyLoadingHouseId = null,
+  pendingHouseIds = [],
 }: MyContentBlockProps) {
   const [page, setPage] = useState(0)
   // 첫 진입에는 섹션 stagger만 보이고, 페이지를 넘긴 뒤부터 방향 모션을 켠다
@@ -214,8 +221,32 @@ export default function MyContentBlock({
                     key={post.id}
                     className="cn-post-card"
                     data-large={row.cols === 'large' ? 'true' : 'false'}
+                    style={{ position: 'relative' }}
                   >
                     {renderPost(post)}
+                    {onApplyNeighbor && post.house_id && !post.isSample && (
+                      <button
+                        type="button"
+                        disabled={pendingHouseIds.includes(post.house_id) || applyLoadingHouseId === post.house_id}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (post.house_id) onApplyNeighbor(post.house_id)
+                        }}
+                        style={{
+                          position: 'absolute', top: 10, right: 10, zIndex: 2,
+                          padding: '6px 12px', borderRadius: 999, border: 'none',
+                          background: 'rgba(28,18,8,0.55)', color: '#FEFCF8',
+                          fontSize: 13, cursor: 'pointer', backdropFilter: 'blur(6px)',
+                          opacity: pendingHouseIds.includes(post.house_id) || applyLoadingHouseId === post.house_id ? 0.55 : 1,
+                        }}
+                      >
+                        {pendingHouseIds.includes(post.house_id)
+                          ? '신청중'
+                          : applyLoadingHouseId === post.house_id
+                            ? '…'
+                            : '이웃 신청'}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
