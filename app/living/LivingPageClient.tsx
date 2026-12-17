@@ -9,7 +9,7 @@ import {
   interestPostBody,
   type BookmarkRow as InterestBookmark,
 } from '@/lib/interest'
-import { pickActiveHouse } from '@/lib/activeHouse'
+import { pickActiveHouse, setActiveHouseId } from '@/lib/activeHouse'
 import TopBar from '@/components/blocks/TopBar'
 import LivingBlock from '@/components/blocks/LivingBlock'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
@@ -20,6 +20,7 @@ import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import InlineHeroImageControls from '@/components/corenull/InlineHeroImageControls'
 import { createLivingSampleView } from '@/lib/livingSamples'
 import HouseCreateForm from '@/components/corenull/HouseCreateForm'
+import YardHouseHandles from '@/components/corenull/YardHouseHandles'
 
 type BookmarkRow = InterestBookmark
 
@@ -27,9 +28,11 @@ interface LivingPageClientProps {
   initialData: {
     ownerKey: string
     house: any | null
+    houses?: any[]
     corridor: any[]
     roomViews: any[]
     roomCount: number
+    neighborCount?: number
     bookmarks: any[]
   } | null
 }
@@ -49,6 +52,8 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
   const [corridor, setCorridor] = useState<NeighborChip[]>(initialData?.corridor || [])
   const [roomViews, setRoomViews] = useState<PostBlockData[]>(initialData?.roomViews || [])
   const [roomCount, setRoomCount] = useState(initialData?.roomCount || 0)
+  const [neighborCount, setNeighborCount] = useState(initialData?.neighborCount || 0)
+  const [houses, setHouses] = useState<any[]>(initialData?.houses || [])
   const [loading, setLoading] = useState(!initialData)
   const [showHouseCreate, setShowHouseCreate] = useState(false)
 
@@ -65,6 +70,8 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
       setCorridor(initialData.corridor || [])
       setRoomViews(initialData.roomViews || [])
       setRoomCount(initialData.roomCount || 0)
+      setNeighborCount(initialData.neighborCount || 0)
+      setHouses(initialData.houses || [])
       setBookmarks(initialData.bookmarks || [])
       setLoading(false)
       return
@@ -120,14 +127,15 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
   }
   const resolvedLangFlag = house?.primary_language ? LANG_FLAG[house.primary_language] || '🌐' : '🌐'
 
-  // 내 글이 없을 때만 화면 전용 예시 글로 채운다(DB에 쓰지 않음).
-  // 실제 글이 생기면 예시는 보이지 않는다. 예시 글에는 PostBlock이 '예시' 배지를 붙인다.
-  const showSamplePosts = !loading && roomViews.length === 0
+  // 방도 글도 없을 때만 화면 전용 예시로 채운다(DB에 쓰지 않음).
+  // 방이 있는데 글만 없으면 복도는 실제 조용한 방, 최신글은 조용한 풍경으로
+  // 비워 둔다 — 예시 글이 실제 방 위에 겹쳐 보이지 않게 한다.
+  // 실제 글이 생기면 예시는 보이지 않는다. 예시 글·복도에는 '예시' 표식이 붙는다.
+  const corridorRoomCount = corridor.reduce((sum, chip) => sum + (chip.rooms?.length || 0), 0)
+  const showSamplePosts = !loading && roomViews.length === 0 && corridorRoomCount === 0
   const sampleView = showSamplePosts ? createLivingSampleView(ownerKey || 'living-sample') : null
   const displayRoomViews = sampleView ? sampleView.posts : roomViews
-  const corridorRoomCount = corridor.reduce((sum, chip) => sum + (chip.rooms?.length || 0), 0)
-  // 방이 하나도 없을 때만 복도도 예시로 채운다. 실제 방이 있으면 그 방을 그대로 보여준다.
-  const displayCorridor = sampleView && corridorRoomCount === 0 ? sampleView.corridor : corridor
+  const displayCorridor = sampleView ? sampleView.corridor : corridor
   const isSamplePostId = (postId: string) => postId.startsWith('sample-')
 
   return (
@@ -175,7 +183,7 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
             />
           ) : undefined
         }
-        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount, neighborCount: corridor.length })}
+        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount, neighborCount })}
         avatar={
           houseAvatarUrl(house) ? (
             <img
@@ -193,6 +201,7 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
           description: house?.description,
           since: formatSince(house?.created_at),
           roomCount,
+          neighborCount: house ? neighborCount : undefined,
           cta: house
             ? {
                 label: '+ 방 만들기',
@@ -202,6 +211,24 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
               ? { label: '+ 집 만들기', onClick: () => setShowHouseCreate(true) }
               : undefined,
         }}
+        doorplateHandles={
+          house ? (
+            <YardHouseHandles
+              houses={(houses.length ? houses : [house]).map((h: any) => ({
+                id: h.id,
+                title: h.title,
+                langFlag: LANG_FLAG[h.primary_language] || '🏡',
+              }))}
+              activeHouseId={house.id}
+              onSwitch={(id) => {
+                // 마당과 같은 방식: 활성 집 쿠키를 바꾸고 다시 읽는다.
+                setActiveHouseId(id)
+                window.location.href = '/living'
+              }}
+              onCreate={() => setShowHouseCreate(true)}
+            />
+          ) : undefined
+        }
         corridor={displayCorridor}
         onCorridorHouseClick={() => router.push('/yard')}
         onCorridorRoomClick={(roomId) => {
@@ -209,6 +236,8 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
           router.push(`/write?room_id=${roomId}`)
         }}
         corridorQuietCtaLabel="이 방에 첫 글 쓰기"
+        latestEmptyLabel="아직 조용한 거실이에요"
+        latestEmptySubLabel="복도 방에 첫 글을 쓰면 여기에 모여요"
         roomViews={displayRoomViews}
         onPostClick={(postId, roomId) => {
           if (isSamplePostId(postId)) return

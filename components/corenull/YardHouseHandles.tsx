@@ -13,7 +13,8 @@ export interface YardHouseHandlesProps {
   activeHouseId: string
   onSwitch: (houseId: string) => void
   onCreate: () => void
-  onEditDoorplate: () => void
+  /** 없으면 문패 버튼을 숨긴다 (거실 등 문패 수정이 없는 화면) */
+  onEditDoorplate?: () => void
   onOpenImages?: () => void
 }
 
@@ -55,9 +56,11 @@ export default function YardHouseHandles({
           <span style={styles.singleLabel}>{active?.title || '내 집'}</span>
         )}
 
-        <button type="button" style={styles.linkBtn} onClick={onEditDoorplate}>
-          문패
-        </button>
+        {onEditDoorplate && (
+          <button type="button" style={styles.linkBtn} onClick={onEditDoorplate}>
+            문패
+          </button>
+        )}
         {onOpenImages && (
           <button type="button" style={styles.linkBtn} onClick={onOpenImages}>
             이미지

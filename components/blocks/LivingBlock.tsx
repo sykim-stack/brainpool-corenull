@@ -19,6 +19,11 @@ export interface LivingBlockProps {
   doorplate: HeroDoorplate
   heroControls?: React.ReactNode
   avatarControls?: React.ReactNode
+  /** 마당과 같은 집 전환 손잡이 (문패 아래) */
+  doorplateHandles?: React.ReactNode
+  /** 최신글 빈 상태 풍경 문구 */
+  latestEmptyLabel?: string
+  latestEmptySubLabel?: string
 
   /** 복도용 — 보통 이 집 1칩 + rooms[] */
   corridor: NeighborChip[]
@@ -49,6 +54,9 @@ export default function LivingBlock({
   doorplate,
   heroControls,
   avatarControls,
+  doorplateHandles,
+  latestEmptyLabel,
+  latestEmptySubLabel,
   corridor,
   onCorridorHouseClick,
   onCorridorRoomClick,
@@ -78,6 +86,7 @@ export default function LivingBlock({
         doorplate={doorplate}
         heroControls={heroControls}
         avatarControls={avatarControls}
+        doorplateHandles={doorplateHandles}
       />
 
       {/* 복도: PC 가로(이미지|글) · Ring 없음 · 방이름+썸네일 */}
@@ -107,7 +116,9 @@ export default function LivingBlock({
         onInterestGoLibrary={onInterestGoLibrary}
         enableInlineComment={enableInlineComment}
         ownerKey={ownerKey}
-        emptyLabel="아직 이야기가 없어요"
+        emptyLabel={latestEmptyLabel || '아직 조용한 거실이에요'}
+        emptySubLabel={latestEmptySubLabel}
+        emptyVariant="quiet"
       />
     </div>
   )

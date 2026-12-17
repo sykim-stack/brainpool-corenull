@@ -11,6 +11,9 @@ import { NeighborChip, NeighborRoomSlot } from '@/components/blocks/NeighborCont
 import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
+import { acceptedNeighborCount } from '@/lib/houseNeighbors'
+import { setActiveHouseId } from '@/lib/activeHouse'
+import YardHouseHandles from '@/components/corenull/YardHouseHandles'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -54,6 +57,9 @@ interface LivingClientProps {
     corridor: any[]
     roomViews: any[]
     roomCount: number
+    totalRoomCount?: number
+    neighborCount?: number
+    myHouses?: any[]
     bookmarks: any[]
     canEnterLiving: boolean
     isOwner: boolean
@@ -70,6 +76,9 @@ export default function LivingClient({ initialData }: LivingClientProps) {
   const [corridor, setCorridor] = useState<NeighborChip[]>(initialData?.corridor || [])
   const [roomViews, setRoomViews] = useState<PostBlockData[]>(initialData?.roomViews || [])
   const [roomCount, setRoomCount] = useState(initialData?.roomCount || 0)
+  const [totalRoomCount, setTotalRoomCount] = useState(initialData?.totalRoomCount ?? initialData?.roomCount ?? 0)
+  const [neighborCount, setNeighborCount] = useState(initialData?.neighborCount || 0)
+  const [myHouses, setMyHouses] = useState<any[]>(initialData?.myHouses || [])
   const [loading, setLoading] = useState(!initialData)
   const [bookmarks, setBookmarks] = useState<BookmarkRow[]>(initialData?.bookmarks || [])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
@@ -105,6 +114,14 @@ export default function LivingClient({ initialData }: LivingClientProps) {
         setHouse(h)
         setBookmarks(bRes.data || [])
 
+        const myHouseList = myHousesRes.data || (myHousesRes.house ? [myHousesRes.house] : [])
+        setMyHouses(
+          myHouseList.map((mh: any) => ({
+            id: mh.id,
+            title: mh.title,
+            primary_language: mh.primary_language,
+          }))
+        )
         const myHouse = myHousesRes.house || myHousesRes.data?.[0]
         let rel: RelationState = { kind: 'none' }
         if (myHouse && h) {
@@ -134,6 +151,12 @@ export default function LivingClient({ initialData }: LivingClientProps) {
         }
 
         const roomList = rRes.data || []
+        setTotalRoomCount(roomList.length)
+        // 나이테·문패 이웃 수: 마당과 같은 기준(수락 이웃 수)
+        const nbRes = await fetch(
+          `/api/corenull/houses?action=neighbors&house_id=${houseId}`
+        ).then((r) => r.json()).catch(() => ({ data: [] }))
+        setNeighborCount(acceptedNeighborCount(nbRes.data || []))
         const list = sortRoomsByCreated(
           rel.kind === 'self'
             ? roomList
@@ -314,7 +337,7 @@ export default function LivingClient({ initialData }: LivingClientProps) {
       <LivingBlock
         loading={loading}
         background={houseHeroBackground(house, 'living')}
-        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount })}
+        ring={buildHouseRingData({ createdAt: house?.created_at, roomCount: totalRoomCount, neighborCount })}
         avatar={
           houseAvatarUrl(house) ? (
             <img
@@ -331,7 +354,8 @@ export default function LivingClient({ initialData }: LivingClientProps) {
           title: house?.title || '',
           description: house?.description,
           since: formatSince(house?.created_at),
-          roomCount,
+          roomCount: totalRoomCount,
+          neighborCount,
           cta: isOwner
             ? {
                 label: '+ 방 만들기',
@@ -339,12 +363,35 @@ export default function LivingClient({ initialData }: LivingClientProps) {
               }
             : undefined,
         }}
+        doorplateHandles={
+          isOwner && house ? (
+            <YardHouseHandles
+              houses={(myHouses.length ? myHouses : [house]).map((h: any) => ({
+                id: h.id,
+                title: h.title,
+                langFlag: LANG_FLAG[h.primary_language] || '🏡',
+              }))}
+              activeHouseId={house.id}
+              onSwitch={(id) => {
+                setActiveHouseId(id)
+                window.location.href = `/houses/${id}/living`
+              }}
+              onCreate={() => router.push('/houses/create')}
+            />
+          ) : undefined
+        }
         corridor={corridor}
         onCorridorHouseClick={() => router.push(`/houses/${houseId}/yard`)}
         onCorridorRoomClick={(roomId) =>
           isOwner ? router.push(`/write?room_id=${roomId}`) : router.push(`/rooms/${roomId}`)
         }
         corridorQuietCtaLabel={isOwner ? '이 방에 첫 글 쓰기' : '방 들어가기'}
+        latestEmptyLabel="아직 조용한 거실이에요"
+        latestEmptySubLabel={
+          isOwner
+            ? '복도 방에 첫 글을 쓰면 여기에 모여요'
+            : '이웃이 첫 이야기를 남기면 여기에 켜져요'
+        }
         roomViews={roomViews}
         onPostClick={(postId, roomId) =>
           roomId ? router.push(`/rooms/${roomId}`) : router.push(`/posts/${postId}`)

@@ -3,6 +3,7 @@ import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supa
 import { getSupabase } from '@/lib/supabase'
 import LivingClient from './LivingClient'
 import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
+import { countAcceptedNeighbors } from '@/lib/houseNeighbors'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -24,6 +25,12 @@ type LivingInitialData = {
   corridor: any[]
   roomViews: any[]
   roomCount: number
+  /** 나이테·문패용 전체 방 수 (이웃 거실은 복도 표시 방 수와 다를 수 있다) */
+  totalRoomCount: number
+  /** 마당과 같은 기준의 수락 이웃 수 (나이테·문패) */
+  neighborCount: number
+  /** 내 집일 때 집 전환 손잡이용 내 집 목록 */
+  myHouses: any[]
   bookmarks: any[]
   canEnterLiving: boolean
   isOwner: boolean
@@ -140,6 +147,9 @@ export default async function HouseLivingPage({
           corridor: [],
           roomViews: [],
           roomCount: 0,
+          totalRoomCount: 0,
+          neighborCount: 0,
+          myHouses: [],
           bookmarks,
           canEnterLiving: false,
           isOwner: false,
@@ -233,6 +243,10 @@ export default async function HouseLivingPage({
     })
   )
 
+  // 나이테·문패는 이 집 마당과 같은 기준: 전체 방 수 + 수락 이웃 수.
+  // 복도·최신글 표시는 이웃에게 보이는 방만으로 유지한다.
+  const neighborCount = await countAcceptedNeighbors(supabase, h.id)
+
   const views = slots
     .flatMap((s: any) => s.posts)
     .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -258,6 +272,15 @@ export default async function HouseLivingPage({
         corridor,
         roomViews: views,
         roomCount: list.length,
+        totalRoomCount: roomList.length,
+        neighborCount,
+        myHouses: isOwner
+          ? myHouses.map((mh: any) => ({
+              id: mh.id,
+              title: mh.title,
+              primary_language: mh.primary_language,
+            }))
+          : [],
         bookmarks,
         canEnterLiving: true,
         isOwner,

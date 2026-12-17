@@ -162,7 +162,7 @@ export function createLivingSampleView(ownerKey: string): LivingSampleView {
       room_id: `sample-room-${room.id}`,
       isSample: true,
       view_meta: {
-        house_name: '샘플 집',
+        house_name: '예시 집',
         room_name: room.name,
       },
     }))
@@ -178,6 +178,7 @@ export function createLivingSampleView(ownerKey: string): LivingSampleView {
       bloomDate: new Date(Date.now() + 20 * 86400000).toISOString(),
       postCount: posts.length,
       commentCount: 0,
+      isSample: true,
       lastActivityAt: posts[0]?.created_at || null,
     }
   })
@@ -188,7 +189,8 @@ export function createLivingSampleView(ownerKey: string): LivingSampleView {
       {
         neighborId: `living-sample-${sample.id}`,
         houseId: `living-sample-${sample.id}`,
-        title: '샘플 집',
+        title: '예시 집',
+        isSample: true,
         langFlag: '🏡',
         coverUrl: sample.rooms[0]?.coverUrl,
         rooms: roomSlots,
@@ -239,7 +241,7 @@ export function createYardSampleView(ownerKey: string): YardSampleView {
     isSample: true,
     view_meta: {
       ...(p.view_meta || {}),
-      house_name: p.view_meta?.house_name || '이웃 샘플',
+      house_name: p.view_meta?.house_name || '이웃 예시',
       relation: '이웃',
     },
   }))
@@ -250,7 +252,7 @@ export function createYardSampleView(ownerKey: string): YardSampleView {
     isSample: true,
     view_meta: {
       ...(p.view_meta || {}),
-      house_name: '나의 샘플 집',
+      house_name: '나의 예시 집',
       relation: '나',
     },
   }))
