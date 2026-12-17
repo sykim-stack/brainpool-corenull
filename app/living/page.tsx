@@ -3,6 +3,7 @@ import { createSupabaseServerClient, resolveOwnerKeysFromUser } from '@/lib/supa
 import { getSupabase } from '@/lib/supabase'
 import LivingPageClient from './LivingPageClient'
 import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
+import { countAcceptedNeighbors } from '@/lib/houseNeighbors'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -20,9 +21,13 @@ function roomStatusLabel(rm: any): string {
 type LivingInitialData = {
   ownerKey: string
   house: any | null
+  /** 1인 N집 전환 손잡이용 내 집 목록 */
+  houses: any[]
   corridor: any[]
   roomViews: any[]
   roomCount: number
+  /** 마당과 같은 기준의 수락 이웃 수 (나이테·문패) */
+  neighborCount: number
   bookmarks: any[]
 }
 
@@ -88,9 +93,11 @@ export default async function LivingPage() {
         initialData={{
           ownerKey,
           house: null,
+          houses: [],
           corridor: [],
           roomViews: [],
           roomCount: 0,
+          neighborCount: 0,
           bookmarks,
         }}
       />
@@ -107,6 +114,8 @@ export default async function LivingPage() {
   // 방 정렬 기준 고정: 만든 순서 (복도 자리 흔들림 방지)
   const rooms = sortRoomsByCreated(roomsRes.data || [])
   const roomCount = rooms.length
+  // 나이테·문패 이웃 수는 마당과 같은 기준(수락 이웃 수)으로 센다.
+  const neighborCount = await countAcceptedNeighbors(supabase, house.id)
 
   const slots = await Promise.all(
     rooms.map(async (rm: any) => {
@@ -208,9 +217,15 @@ export default async function LivingPage() {
       initialData={{
         ownerKey,
         house,
+        houses: houses.map((h: any) => ({
+          id: h.id,
+          title: h.title,
+          primary_language: h.primary_language,
+        })),
         corridor,
         roomViews: views,
         roomCount,
+        neighborCount,
         bookmarks,
       }}
     />
