@@ -71,6 +71,8 @@ export default function PlazaPage() {
   const [loading, setLoading] = useState(true)
   const [recommended, setRecommended] = useState<NeighborChip[]>([])
   const [applyLoadingHouseId, setApplyLoadingHouseId] = useState<string | null>(null)
+  const [applyFeedback, setApplyFeedback] = useState<{ ok: boolean; message: string } | null>(null)
+  const [pendingHouseIds, setPendingHouseIds] = useState<string[]>([])
   const [publicRooms, setPublicRooms] = useState<any[]>([])
 
   const loadAll = useCallback(async (key: string) => {
@@ -98,9 +100,13 @@ export default function PlazaPage() {
         fetch(`/api/corenull/houses?action=discover&house_id=${myHouse.id}`).then((r) => r.json()),
       ])
       const nbRows = nb.data || []
-      const pendingTargetIds = new Set(
-        nbRows.filter((n: any) => n.status === 'pending' && n.house).map((n: any) => n.house.id),
+      // 내가 신청한 집(pending outgoing)은 discover에서 제외되므로,
+      // 광장에서는 "신청중"으로 남도록 여기서 다시 합친다.
+      const pendingOutgoing = nbRows.filter(
+        (n: any) => n.status === 'pending' && n.direction === 'outgoing' && n.house,
       )
+      const pendingTargetIds = new Set<string>(pendingOutgoing.map((n: any) => n.house.id))
+      setPendingHouseIds([...pendingTargetIds])
       const acceptedHouseIds = new Set(
         nbRows.filter((n: any) => n.status === 'accepted' && n.house).map((n: any) => n.house.id),
       )
@@ -114,19 +120,26 @@ export default function PlazaPage() {
       setPublicRooms(visibleRooms)
 
       const discHouses = (disc.data || []).slice(0, 8)
-      const rec: NeighborChip[] = await Promise.all(
-        discHouses.map(async (h: any, index: number) => ({
-          neighborId: `plaza-${h.id}`,
-          houseId: h.id,
-          title: h.title,
-          langFlag: LANG_FLAG[h.primary_language] || '🌐',
-          avatarUrl: h.avatar_url || null,
-          coverUrl: `/alley/alley-${String((index % 5) + 1).padStart(2, '0')}.jpg`,
-          rooms: await loadHouseRoomSlots(h),
-          requestPending: pendingTargetIds.has(h.id),
-        })),
+      const toChip = async (h: any, index: number): Promise<NeighborChip> => ({
+        neighborId: `plaza-${h.id}`,
+        houseId: h.id,
+        title: h.title,
+        langFlag: LANG_FLAG[h.primary_language] || '🌐',
+        avatarUrl: h.avatar_url || null,
+        coverUrl: `/alley/alley-${String((index % 5) + 1).padStart(2, '0')}.jpg`,
+        rooms: await loadHouseRoomSlots(h),
+        requestPending: pendingTargetIds.has(h.id),
+      })
+      const rec: NeighborChip[] = await Promise.all(discHouses.map(toChip))
+      const recIds = new Set(rec.map((c) => c.houseId))
+      const pendingChips = await Promise.all(
+        pendingOutgoing
+          .map((n: any) => n.house)
+          .filter((h: any) => !recIds.has(h.id))
+          .map((h: any, i: number) => toChip(h, rec.length + i)),
       )
-      setRecommended(rec.length > 0 ? rec : sample.recommended)
+      const merged = [...rec, ...pendingChips]
+      setRecommended(merged.length > 0 ? merged : sample.recommended)
     } catch {
       setLoading(false)
     } finally {
@@ -142,20 +155,37 @@ export default function PlazaPage() {
 
   const handleApplyNeighbor = async (targetHouseId: string) => {
     if (!house || !ownerKey || applyLoadingHouseId) return
+    const targetTitle =
+      recommended.find((c) => c.houseId === targetHouseId)?.title ||
+      publicRooms.find((rm: any) => rm.house_id === targetHouseId)?.corenull_houses?.title ||
+      '이웃'
     setApplyLoadingHouseId(targetHouseId)
+    setApplyFeedback(null)
+    const markPending = () => {
+      setRecommended((prev) => prev.map((item) =>
+        item.houseId === targetHouseId ? { ...item, requestPending: true } : item,
+      ))
+      setPendingHouseIds((prev) => (prev.includes(targetHouseId) ? prev : [...prev, targetHouseId]))
+    }
     try {
       const res = await fetch('/api/corenull/houses?action=neighbor-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ house_a_id: house.id, owner_key: ownerKey, house_b_id: targetHouseId }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (data.data) {
-        setRecommended((prev) => prev.map((item) =>
-          item.houseId === targetHouseId ? { ...item, requestPending: true } : item,
-        ))
-        await loadAll(ownerKey)
+        // 새로고침 없이 그 자리에서 "신청중"으로 남긴다 (위치 유지).
+        markPending()
+        setApplyFeedback({ ok: true, message: `🤝 ${targetTitle} 집에 이웃 신청을 보냈어요. 수락하면 이웃이 돼요.` })
+      } else if (data._error === 'already_requested_or_neighbors') {
+        markPending()
+        setApplyFeedback({ ok: true, message: `${targetTitle} 집은 이미 신청했거나 이웃인 집이에요.` })
+      } else {
+        setApplyFeedback({ ok: false, message: '신청에 실패했어요. 잠시 뒤 다시 시도해 주세요.' })
       }
+    } catch {
+      setApplyFeedback({ ok: false, message: '신청에 실패했어요. 연결을 확인하고 다시 시도해 주세요.' })
     } finally {
       setApplyLoadingHouseId(null)
     }
@@ -173,6 +203,7 @@ export default function PlazaPage() {
     created_at: rm.latest_message?.created_at || rm.created_at,
     comment_count: 0,
     room_id: rm.id,
+    house_id: rm.house_id,
     view_meta: {
       house_name: rm.corenull_houses?.title,
       room_name: rm.room_name,
@@ -219,6 +250,23 @@ export default function PlazaPage() {
               >🚪</button>
             ) : undefined}
           />
+          {applyFeedback && (
+            <div
+              role="status"
+              style={{
+                ...styles.applyFeedback,
+                ...(applyFeedback.ok ? styles.applyFeedbackOk : styles.applyFeedbackError),
+              }}
+            >
+              <span>{applyFeedback.message}</span>
+              <button
+                type="button"
+                aria-label="알림 닫기"
+                onClick={() => setApplyFeedback(null)}
+                style={styles.applyFeedbackClose}
+              >✕</button>
+            </div>
+          )}
           <NeighborContentBlock
             tier="public"
             mode="recommend"
@@ -244,6 +292,9 @@ export default function PlazaPage() {
               else router.push(`/posts/${postId}`)
             }}
             emptyLabel="아직 둘러볼 공개방이 없어요"
+            onApplyNeighbor={house ? handleApplyNeighbor : undefined}
+            applyLoadingHouseId={applyLoadingHouseId}
+            pendingHouseIds={pendingHouseIds}
           />
         </>
       )}
@@ -253,6 +304,15 @@ export default function PlazaPage() {
 
 const styles: Record<string, React.CSSProperties> = {
   loading: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh', fontSize: 40 },
+  applyFeedback: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    margin: '12px 16px 0', padding: '12px 16px', borderRadius: 14, fontSize: 14,
+  },
+  applyFeedbackOk: { background: '#EEF4E6', color: '#33512B', border: '1px solid #C9DCB4' },
+  applyFeedbackError: { background: '#FBEAEA', color: '#7A2E2E', border: '1px solid #EFC3C3' },
+  applyFeedbackClose: {
+    border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'inherit', flexShrink: 0,
+  },
   randomDoor: {
     width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(254,252,248,0.65)',
     background: 'rgba(28,18,8,0.42)', color: '#FEFCF8', fontSize: 18, cursor: 'pointer',

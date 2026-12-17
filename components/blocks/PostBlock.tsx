@@ -19,6 +19,7 @@ export interface PostBlockData {
   comment_count?: number
   view_meta?: PostBlockViewMeta
   room_id?: string
+  house_id?: string
   isSample?: boolean
   pinned?: boolean
 }
