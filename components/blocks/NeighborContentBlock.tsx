@@ -543,7 +543,7 @@ export default function NeighborContentBlock({
               className={corridorPeek ? 'cn-alley-track cn-corridor-track' : 'cn-alley-track'}
               style={{
                 transform: corridorPeek
-                  ? `translateX(calc(-${slideIndex} * (88% + 12px)))`
+                  ? `translateX(calc(-${slideIndex} * (var(--cn-corridor-slide-w) + var(--cn-corridor-gap))))`
                   : `translateX(-${slideIndex * 100}%)`,
               }}
             >
