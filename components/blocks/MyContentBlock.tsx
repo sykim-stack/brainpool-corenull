@@ -227,16 +227,18 @@ export default function MyContentBlock({
                     {onApplyNeighbor && post.house_id && !post.isSample && (
                       <button
                         type="button"
+                        className="cn-apply-neighbor-btn"
                         disabled={pendingHouseIds.includes(post.house_id) || applyLoadingHouseId === post.house_id}
                         onClick={(e) => {
                           e.stopPropagation()
                           if (post.house_id) onApplyNeighbor(post.house_id)
                         }}
                         style={{
-                          position: 'absolute', top: 10, right: 10, zIndex: 2,
-                          padding: '6px 12px', borderRadius: 999, border: 'none',
+                          position: 'absolute', top: 8, right: 8, zIndex: 2,
+                          width: 'auto', height: 'auto', maxWidth: 'calc(100% - 16px)',
+                          padding: '4px 10px', borderRadius: 999, border: 'none',
                           background: 'rgba(28,18,8,0.55)', color: '#FEFCF8',
-                          fontSize: 13, cursor: 'pointer', backdropFilter: 'blur(6px)',
+                          fontSize: 12, lineHeight: 1.4, cursor: 'pointer', backdropFilter: 'blur(6px)',
                           opacity: pendingHouseIds.includes(post.house_id) || applyLoadingHouseId === post.house_id ? 0.55 : 1,
                         }}
                       >
