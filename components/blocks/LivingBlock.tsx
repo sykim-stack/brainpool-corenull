@@ -94,7 +94,9 @@ export default function LivingBlock({
 
   return (
     <div>
+      {/* 거실은 안: 날씨 입자 대신 창가 빛·램프 온기로 번역한다 */}
       <HeroBlock
+        variant="living"
         background={background}
         ring={ring}
         avatar={avatar}

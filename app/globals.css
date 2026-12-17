@@ -616,16 +616,129 @@ body {
   z-index: 2;
   background: linear-gradient(180deg, rgba(232,236,234,0) 0%, rgba(232,236,234,0.38) 62%, rgba(238,240,236,0.62) 100%);
 }
+/* 거실 실내 날씨 번역: 입자 대신 창가 빛(왼쪽)·램프 온기(오른쪽 아래).
+   그라데이션만 쓰고 blur 필터는 쓰지 않아 모바일에서도 가볍다.
+   움직임은 transform·opacity뿐이고 아주 느리다. */
+.cn-indoor-weather {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.cn-indoor-weather > span {
+  position: absolute;
+  pointer-events: none;
+}
+.cn-indoor-paused > span {
+  animation-play-state: paused;
+}
+/* 창가 빛: 왼쪽 창에서 번져 들어오는 빛 */
+.cn-indoor-window {
+  left: -18%;
+  top: -30%;
+  width: 72%;
+  height: 160%;
+  background: radial-gradient(ellipse 70% 60% at 32% 38%, rgba(226, 232, 238, 0.34) 0%, rgba(226, 232, 238, 0) 70%);
+  animation: cn-indoor-window-drift 9s ease-in-out infinite alternate;
+}
+@keyframes cn-indoor-window-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(10px, 4px, 0); }
+}
+/* 램프 온기: 오른쪽 아래에서 은은히 번지는 따뜻한 빛 */
+.cn-indoor-lamp {
+  right: -14%;
+  bottom: -46%;
+  width: 64%;
+  height: 130%;
+  background: radial-gradient(ellipse 60% 55% at 62% 62%, rgba(255, 192, 112, 0.42) 0%, rgba(255, 172, 92, 0.16) 46%, rgba(255, 172, 92, 0) 72%);
+  opacity: 0.35;
+  transform-origin: 72% 78%;
+  animation: cn-indoor-lamp-breathe 6s ease-in-out infinite alternate;
+}
+@keyframes cn-indoor-lamp-breathe {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+/* 맑은 낮: 기울어 들어오는 햇살 띠 (아침·저녁은 더 눕고 따뜻하게) */
+.cn-indoor-shaft {
+  --cn-shaft-angle: 17deg;
+  left: 16%;
+  top: -42%;
+  width: 30%;
+  height: 190%;
+  background: linear-gradient(90deg, rgba(255, 228, 165, 0) 0%, rgba(255, 228, 165, 0.3) 38%, rgba(255, 242, 202, 0.42) 56%, rgba(255, 228, 165, 0) 88%);
+  animation: cn-indoor-shaft-drift 14s ease-in-out infinite alternate;
+}
+.cn-indoor-weather[data-time='morning'] .cn-indoor-shaft {
+  --cn-shaft-angle: 22deg;
+}
+.cn-indoor-weather[data-time='evening'] .cn-indoor-shaft {
+  --cn-shaft-angle: 24deg;
+  background: linear-gradient(90deg, rgba(255, 196, 128, 0) 0%, rgba(255, 196, 128, 0.34) 38%, rgba(255, 216, 160, 0.46) 56%, rgba(255, 196, 128, 0) 88%);
+}
+@keyframes cn-indoor-shaft-drift {
+  from { transform: rotate(var(--cn-shaft-angle)) translate3d(-8px, 0, 0); opacity: 0.75; }
+  to { transform: rotate(var(--cn-shaft-angle)) translate3d(10px, 0, 0); opacity: 1; }
+}
+/* 눈: 바닥에 반사되는 밝은 빛 띠 */
+.cn-indoor-floor {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 34%;
+  background: linear-gradient(180deg, rgba(240, 246, 255, 0) 0%, rgba(240, 246, 255, 0.3) 100%);
+}
+/* 날씨별 번역 */
+.cn-indoor-weather[data-condition='clear'] .cn-indoor-window {
+  background: radial-gradient(ellipse 70% 60% at 32% 38%, rgba(255, 236, 196, 0.38) 0%, rgba(255, 236, 196, 0) 70%);
+}
+.cn-indoor-weather[data-condition='clear'] .cn-indoor-lamp { opacity: 0; }
+.cn-indoor-weather[data-condition='clear'][data-time='evening'] .cn-indoor-lamp { opacity: 0.45; }
+.cn-indoor-weather[data-condition='cloudy'] .cn-indoor-lamp { opacity: 0.4; }
+/* 비: 창가는 차갑고 흐리게, 대신 램프가 켜진다 */
+.cn-indoor-weather[data-condition='rain'] .cn-indoor-window {
+  background: radial-gradient(ellipse 70% 60% at 32% 38%, rgba(164, 186, 214, 0.32) 0%, rgba(164, 186, 214, 0) 70%);
+}
+.cn-indoor-weather[data-condition='rain'] .cn-indoor-lamp { opacity: 0.9; }
+/* 눈: 창가가 밝게 반사된다 */
+.cn-indoor-weather[data-condition='snow'] .cn-indoor-window {
+  background: radial-gradient(ellipse 72% 62% at 32% 38%, rgba(244, 248, 255, 0.52) 0%, rgba(244, 248, 255, 0) 72%);
+}
+.cn-indoor-weather[data-condition='snow'] .cn-indoor-lamp { opacity: 0.5; }
+/* 안개: 창빛이 뿌옇게 넓게 번지고 아주 느리게 흐른다 */
+.cn-indoor-weather[data-condition='fog'] .cn-indoor-window {
+  width: 96%;
+  background: radial-gradient(ellipse 76% 64% at 36% 40%, rgba(236, 240, 238, 0.46) 0%, rgba(236, 240, 238, 0) 74%);
+  animation-duration: 16s;
+}
+.cn-indoor-weather[data-condition='fog'] .cn-indoor-lamp { opacity: 0.75; }
+/* 밤: 램프 온기가 주인공, 창빛은 차갑게 가라앉는다 (눈 오는 밤만 눈빛이 남는다) */
+.cn-indoor-weather[data-time='night'] .cn-indoor-window {
+  background: radial-gradient(ellipse 70% 60% at 32% 38%, rgba(150, 170, 215, 0.16) 0%, rgba(150, 170, 215, 0) 70%);
+}
+.cn-indoor-weather[data-time='night'][data-condition='snow'] .cn-indoor-window {
+  background: radial-gradient(ellipse 72% 62% at 32% 38%, rgba(206, 220, 245, 0.3) 0%, rgba(206, 220, 245, 0) 72%);
+}
+.cn-indoor-weather[data-time='night'] .cn-indoor-lamp { opacity: 1; }
+.cn-indoor-weather[data-time='night'] .cn-indoor-floor { opacity: 0.6; }
 /* 모바일: 입자 밀도를 화면 폭에 비례해 낮춘다 */
 @media (max-width: 767px) {
   .cn-rain-drop:nth-child(2n),
   .cn-snow-flake:nth-child(2n) {
     display: none;
   }
+  /* 거실 빛은 겹 수가 적어 그대로 두되, 창빛·햇살 폭만 화면에 맞춘다 */
+  .cn-indoor-window { width: 92%; }
+  .cn-indoor-weather[data-condition='fog'] .cn-indoor-window { width: 120%; }
+  .cn-indoor-shaft { left: 8%; width: 44%; }
 }
-/* reduced-motion: 입자는 끄고 색조·문구만 유지한다 */
+/* reduced-motion: 마당 입자는 끄고, 거실 빛은 움직임만 멈춘 채 남긴다.
+   색조·문구는 두 변형 모두 유지한다. */
 @media (prefers-reduced-motion: reduce) {
   .cn-weather-particles { display: none; }
+  .cn-indoor-weather > span { animation: none; }
   .cn-season-tint,
   .cn-weather-tint { transition: none; }
 }
