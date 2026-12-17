@@ -4,6 +4,7 @@ import { getSupabase } from '@/lib/supabase'
 import LivingClient from './LivingClient'
 import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
 import { countAcceptedNeighbors } from '@/lib/houseNeighbors'
+import { mapSeedRooms } from '@/lib/seedRooms'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -31,6 +32,8 @@ type LivingInitialData = {
   neighborCount: number
   /** 내 집일 때 집 전환 손잡이용 내 집 목록 */
   myHouses: any[]
+  /** 내 집일 때만 씨앗 성장 표시용 (이웃 거실은 빈 배열) */
+  seedRooms: any[]
   bookmarks: any[]
   canEnterLiving: boolean
   isOwner: boolean
@@ -149,6 +152,7 @@ export default async function HouseLivingPage({
           roomCount: 0,
           totalRoomCount: 0,
           neighborCount: 0,
+          seedRooms: [],
           myHouses: [],
           bookmarks,
           canEnterLiving: false,
@@ -274,6 +278,7 @@ export default async function HouseLivingPage({
         roomCount: list.length,
         totalRoomCount: roomList.length,
         neighborCount,
+        seedRooms: isOwner ? mapSeedRooms(roomList) : [],
         myHouses: isOwner
           ? myHouses.map((mh: any) => ({
               id: mh.id,

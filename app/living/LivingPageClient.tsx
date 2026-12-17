@@ -21,6 +21,9 @@ import InlineHeroImageControls from '@/components/corenull/InlineHeroImageContro
 import { createLivingSampleView } from '@/lib/livingSamples'
 import HouseCreateForm from '@/components/corenull/HouseCreateForm'
 import YardHouseHandles from '@/components/corenull/YardHouseHandles'
+import { DiscoveryItem } from '@/components/blocks/DiscoveryBlock'
+import { SeedRoomInfo } from '@/components/blocks/SeedGrowthBlock'
+import { fetchDiscoveries, dismissDiscovery } from '@/lib/discoveries'
 
 type BookmarkRow = InterestBookmark
 
@@ -33,6 +36,7 @@ interface LivingPageClientProps {
     roomViews: any[]
     roomCount: number
     neighborCount?: number
+    seedRooms?: SeedRoomInfo[]
     bookmarks: any[]
   } | null
 }
@@ -54,6 +58,8 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
   const [roomCount, setRoomCount] = useState(initialData?.roomCount || 0)
   const [neighborCount, setNeighborCount] = useState(initialData?.neighborCount || 0)
   const [houses, setHouses] = useState<any[]>(initialData?.houses || [])
+  const [seedRooms, setSeedRooms] = useState<SeedRoomInfo[]>(initialData?.seedRooms || [])
+  const [discoveries, setDiscoveries] = useState<DiscoveryItem[]>([])
   const [loading, setLoading] = useState(!initialData)
   const [showHouseCreate, setShowHouseCreate] = useState(false)
 
@@ -72,6 +78,7 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
       setRoomCount(initialData.roomCount || 0)
       setNeighborCount(initialData.neighborCount || 0)
       setHouses(initialData.houses || [])
+      setSeedRooms(initialData.seedRooms || [])
       setBookmarks(initialData.bookmarks || [])
       setLoading(false)
       return
@@ -87,6 +94,20 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
     }
     setLoading(false)
   }, [initialData, router])
+
+  // 발견 층: 마당과 같은 Opportunity를 거실에서 본다. 조회는 프록시 경유
+  // 로그인리스 owner_key 경로 그대로. 닫으면 소비되어 마당에도 남지 않는다.
+  const discoveriesFetchedRef = useRef(false)
+  useEffect(() => {
+    if (!house || discoveriesFetchedRef.current) return
+    discoveriesFetchedRef.current = true
+    fetchDiscoveries().then(setDiscoveries)
+  }, [house])
+
+  const handleDiscoveryDismiss = useCallback((id: string) => {
+    setDiscoveries((prev) => prev.filter((d) => d.id !== id))
+    dismissDiscovery(id)
+  }, [])
 
   const getInterestState = (postId: string, roomId?: string): 'none' | 'active' | 'ended' => {
     return getPostInterestState(bookmarks, postId, roomId)
@@ -229,6 +250,14 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
             />
           ) : undefined
         }
+        discoveries={house ? discoveries : []}
+        onDiscoveryDismiss={handleDiscoveryDismiss}
+        onDiscoveryClick={(d) => {
+          if (d.roomId) router.push(`/rooms/${d.roomId}`)
+          else if (d.houseId) router.push(`/houses/${d.houseId}/yard`)
+        }}
+        seedRooms={house ? seedRooms : []}
+        onSeedRoomClick={(roomId) => router.push(`/rooms/${roomId}`)}
         corridor={displayCorridor}
         onCorridorHouseClick={() => router.push('/yard')}
         onCorridorRoomClick={(roomId) => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { getOwnerKey } from '@/lib/ownerKey'
 import TopBar from '@/components/blocks/TopBar'
@@ -14,6 +14,10 @@ import { corridorRoomMeta, sortRoomsByCreated } from '@/lib/livingCorridor'
 import { acceptedNeighborCount } from '@/lib/houseNeighbors'
 import { setActiveHouseId } from '@/lib/activeHouse'
 import YardHouseHandles from '@/components/corenull/YardHouseHandles'
+import { DiscoveryItem } from '@/components/blocks/DiscoveryBlock'
+import { SeedRoomInfo } from '@/components/blocks/SeedGrowthBlock'
+import { fetchDiscoveries, dismissDiscovery } from '@/lib/discoveries'
+import { mapSeedRooms } from '@/lib/seedRooms'
 
 const LANG_FLAG: Record<string, string> = {
   ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
@@ -60,6 +64,7 @@ interface LivingClientProps {
     totalRoomCount?: number
     neighborCount?: number
     myHouses?: any[]
+    seedRooms?: SeedRoomInfo[]
     bookmarks: any[]
     canEnterLiving: boolean
     isOwner: boolean
@@ -82,9 +87,25 @@ export default function LivingClient({ initialData }: LivingClientProps) {
   const [loading, setLoading] = useState(!initialData)
   const [bookmarks, setBookmarks] = useState<BookmarkRow[]>(initialData?.bookmarks || [])
   const [interestLoadingId, setInterestLoadingId] = useState<string | null>(null)
+  const [seedRooms, setSeedRooms] = useState<SeedRoomInfo[]>(initialData?.seedRooms || [])
+  const [discoveries, setDiscoveries] = useState<DiscoveryItem[]>([])
 
   const canEnterLiving = initialData?.canEnterLiving ?? (relation.kind === 'self' || relation.kind === 'accepted')
   const isOwner = initialData?.isOwner ?? (relation.kind === 'self')
+
+  // 발견 층: 내 거실일 때만 마당과 같은 Opportunity를 본다 (이웃 거실 제외).
+  // 조회는 프록시 경유 로그인리스 owner_key 경로 그대로, 닫으면 소비된다.
+  const discoveriesFetchedRef = useRef(false)
+  useEffect(() => {
+    if (!isOwner || discoveriesFetchedRef.current) return
+    discoveriesFetchedRef.current = true
+    fetchDiscoveries().then(setDiscoveries)
+  }, [isOwner])
+
+  const handleDiscoveryDismiss = useCallback((id: string) => {
+    setDiscoveries((prev) => prev.filter((d) => d.id !== id))
+    dismissDiscovery(id)
+  }, [])
 
   // 서버 데이터가 없을 때 클라이언트 폴백: 기존 fetch 로직 실행
   useEffect(() => {
@@ -152,6 +173,8 @@ export default function LivingClient({ initialData }: LivingClientProps) {
 
         const roomList = rRes.data || []
         setTotalRoomCount(roomList.length)
+        // 씨앗 성장은 내 거실만 (이웃 거실 제외)
+        setSeedRooms(rel.kind === 'self' ? mapSeedRooms(roomList) : [])
         // 나이테·문패 이웃 수: 마당과 같은 기준(수락 이웃 수)
         const nbRes = await fetch(
           `/api/corenull/houses?action=neighbors&house_id=${houseId}`
@@ -380,6 +403,14 @@ export default function LivingClient({ initialData }: LivingClientProps) {
             />
           ) : undefined
         }
+        discoveries={isOwner ? discoveries : []}
+        onDiscoveryDismiss={handleDiscoveryDismiss}
+        onDiscoveryClick={(d) => {
+          if (d.roomId) router.push(`/rooms/${d.roomId}`)
+          else if (d.houseId) router.push(`/houses/${d.houseId}/yard`)
+        }}
+        seedRooms={isOwner ? seedRooms : []}
+        onSeedRoomClick={(roomId) => router.push(`/rooms/${roomId}`)}
         corridor={corridor}
         onCorridorHouseClick={() => router.push(`/houses/${houseId}/yard`)}
         onCorridorRoomClick={(roomId) =>
