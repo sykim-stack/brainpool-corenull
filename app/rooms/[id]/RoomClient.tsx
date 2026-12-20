@@ -95,7 +95,7 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
 
   const isOwner = house?.owner_key === ownerKey
   const canWrite = isOwner || isMember
-  const countdown = room?.seed_mode || placed ? getCountdown(room.bloom_date) : null
+  const countdown = room?.seed_mode || placed ? getCountdown(room?.bloom_date ?? null) : null
   const isHarvested = !!(fruit?.harvested_at)
 
   const handleMakeFruit = async () => {
