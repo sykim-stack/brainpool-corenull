@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOwnerKey, setOwnerKey as persistOwnerKey } from '@/lib/ownerKey'
+import { pickActiveHouse } from '@/lib/activeHouse'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import OwnerGate from '@/components/corenull/OwnerGate'
@@ -10,13 +11,19 @@ import AppHandoffButtons from '@/components/corenull/AppHandoffButtons'
 import { useGoogleLogin } from '@/hooks/useGoogleLogin'
 import { useInAppBrowser, InAppBrowserNotice } from '@/components/corenull/InAppBrowserGate'
 
+// /me — 현관으로 세우기 1단계: 진입·흐름 마감.
+// 배지 숫자는 가는 곳과 맞춘다(서재=열매, 이웃=활성 집 기준 받은 신청).
+// 로딩·실패를 조용히 0으로 숨기지 않는다.
+
+type LoadState = 'loading' | 'ready' | 'error'
+
 export default function MePage() {
   const [library, setLibrary] = useState<any>(null)
   const [ownerKey, setOwnerKeyState] = useState('')
   const [ownerReady, setOwnerReady] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loadState, setLoadState] = useState<LoadState>('loading')
   const [myHouses, setMyHouses] = useState<any[]>([])
-  const [pendingReceived, setPendingReceived] = useState(0)
+  const [pendingReceived, setPendingReceived] = useState<number | null>(null)
   const [syncCode, setSyncCode] = useState('')
   const [syncExpiry, setSyncExpiry] = useState<Date | null>(null)
   const [inputCode, setInputCode] = useState('')
@@ -27,42 +34,58 @@ export default function MePage() {
   const { googleRef, available: googleAvailable, error: googleError } = useGoogleLogin(handleGoogleConnect)
   const { isInApp, name: inAppName } = useInAppBrowser()
 
+  const load = useCallback(async (key: string) => {
+    setLoadState('loading')
+    try {
+      const [libRes, houseRes] = await Promise.all([
+        fetch(`/api/corenull/library?owner_key=${encodeURIComponent(key)}`),
+        fetch(`/api/corenull/houses?owner_key=${encodeURIComponent(key)}`),
+      ])
+      const lib = await libRes.json().catch(() => null)
+      const h = await houseRes.json().catch(() => null)
+      if (!libRes.ok || !lib?.data || !houseRes.ok || !Array.isArray(h?.data)) {
+        throw new Error('me_load_failed')
+      }
+      setLibrary(lib.data)
+      setMyHouses(h.data)
+      setLoadState('ready')
+
+      // 이웃 배지는 이웃 페이지와 같은 활성 집 기준.
+      const activeHouse = pickActiveHouse(h.data)
+      if (!activeHouse) {
+        setPendingReceived(0)
+        return
+      }
+      try {
+        const nbRes = await fetch(`/api/corenull/houses?action=neighbors&house_id=${activeHouse.id}`)
+        const nb = await nbRes.json().catch(() => null)
+        if (!nbRes.ok || !Array.isArray(nb?.data)) throw new Error('neighbors_load_failed')
+        setPendingReceived(
+          nb.data.filter((n: any) => n.status === 'pending' && n.direction === 'incoming').length
+        )
+      } catch {
+        setPendingReceived(null)
+      }
+    } catch {
+      setLoadState('error')
+    }
+  }, [])
+
   useEffect(() => {
     const key = getOwnerKey()
     setOwnerKeyState(key)
     setOwnerReady(true)
     if (!key) {
-      setLoading(false)
+      setLoadState('ready')
       return
     }
-    Promise.all([
-      fetch(`/api/corenull/library?owner_key=${encodeURIComponent(key)}`)
-        .then(r => r.json())
-        .catch(() => ({ data: null })),
-      fetch(`/api/corenull/houses?owner_key=${encodeURIComponent(key)}`)
-        .then(r => r.json())
-        .catch(() => ({ data: [] })),
-    ]).then(([lib, h]) => {
-      setLibrary(lib.data)
-      setMyHouses(h.data || [])
-      setLoading(false)
-
-      const myHouse = h.data?.[0]
-      if (myHouse) {
-        fetch(`/api/corenull/houses?action=neighbors&house_id=${myHouse.id}`)
-          .then(r => r.json())
-          .then((nb) => {
-            const count = (nb.data || []).filter((n: any) => n.status === 'pending' && n.direction === 'incoming').length
-            setPendingReceived(count)
-          })
-      }
-    })
-  }, [])
+    void load(key)
+  }, [load])
 
   function handleGoogleConnect(ownerKey: string) {
     persistOwnerKey(ownerKey)
     setSyncMsg('✅ 기존 집 복구 완료. Google 계정으로 기존 주인을 찾았습니다.')
-}
+  }
 
   const handleGenerateCode = async () => {
     if (!ownerKey) return
@@ -96,19 +119,25 @@ export default function MePage() {
       setSyncMsg('✅ 기기 연결 완료')
       setSyncMode('none')
       setInputCode('')
+      void load(data.data.owner_key)
     } else {
       setSyncMsg(data._error || '코드가 유효하지 않아요')
     }
   }
 
+  const activeHouse = pickActiveHouse(myHouses)
   const handleHouseManage = () => {
-    if (myHouses.length === 1) router.push(`/houses/${myHouses[0].id}/yard`)
-    else if (myHouses.length > 1) router.push('/yard')
-    else router.push('/living')
+    if (activeHouse) router.push(`/me/house?house=${encodeURIComponent(activeHouse.id)}`)
+    else router.push('/houses/create')
   }
 
   if (!ownerReady) return null
   if (!ownerKey) return <OwnerGate />
+
+  const fruitCount = library?.harvested_fruits?.length || 0
+  const postCount = library?.my_posts?.length || 0
+  const badge = (count: number) =>
+    loadState === 'loading' ? '…' : loadState === 'error' ? '—' : count
 
   return (
     <div>
@@ -116,32 +145,46 @@ export default function MePage() {
       {isInApp && <InAppBrowserNotice name={inAppName} />}
 
       <div style={{ padding: '16px 16px 40px' }}>
+        {loadState === 'error' && (
+          <div style={styles.errorBox} role="alert">
+            <span>현관 정보를 불러오지 못했어요.</span>
+            <button type="button" style={styles.retryBtn} onClick={() => void load(ownerKey)}>
+              다시 불러오기
+            </button>
+          </div>
+        )}
+
         <div style={styles.menuSection}>
-          <div style={styles.menuItem} onClick={() => router.push('/me/library?tab=fruits')}>
-            <div style={{ ...styles.menuIcon, background: 'rgba(74,124,63,0.12)' }}>📚</div>
+          <button type="button" style={styles.menuItem} onClick={() => router.push('/me/library?tab=fruits')}>
+            <span style={{ ...styles.menuIcon, background: 'rgba(74,124,63,0.12)' }}>📚</span>
             <span style={styles.menuLabel}>서재</span>
-            <span style={styles.menuBadge}>{(library?.saved_rooms?.length || 0) + (library?.saved_posts?.length || 0)}</span>
+            <span style={styles.menuBadge}>열매 {badge(fruitCount)}</span>
             <span style={styles.menuArrow}>›</span>
-          </div>
-          <div style={styles.menuItem} onClick={() => router.push('/me/library?tab=posts')}>
-            <div style={{ ...styles.menuIcon, background: 'rgba(58,82,120,0.12)' }}>📝</div>
+          </button>
+          <button type="button" style={styles.menuItem} onClick={() => router.push('/me/library?tab=posts')}>
+            <span style={{ ...styles.menuIcon, background: 'rgba(58,82,120,0.12)' }}>📝</span>
             <span style={styles.menuLabel}>내 글</span>
+            <span style={styles.menuBadge}>{badge(postCount)}</span>
             <span style={styles.menuArrow}>›</span>
-          </div>
-          <div style={styles.menuItem} onClick={() => router.push('/me/neighbors')}>
-            <div style={{ ...styles.menuIcon, background: 'rgba(193,127,60,0.12)' }}>🤝</div>
+          </button>
+          <button type="button" style={styles.menuItem} onClick={() => router.push('/me/neighbors')}>
+            <span style={{ ...styles.menuIcon, background: 'rgba(193,127,60,0.12)' }}>🤝</span>
             <span style={styles.menuLabel}>이웃</span>
-            {pendingReceived > 0 && <span style={styles.menuBadge}>{pendingReceived}</span>}
+            {pendingReceived !== null && pendingReceived > 0 && (
+              <span style={styles.menuBadge}>받은 신청 {pendingReceived}</span>
+            )}
             <span style={styles.menuArrow}>›</span>
-          </div>
+          </button>
         </div>
 
         <div style={styles.menuSection}>
-          <div style={styles.menuItem} onClick={handleHouseManage}>
-            <div style={{ ...styles.menuIcon, background: 'rgba(193,127,60,0.12)' }}>🏡</div>
-            <span style={styles.menuLabel}>내 집 관리</span>
+          <button type="button" style={styles.menuItem} onClick={handleHouseManage}>
+            <span style={{ ...styles.menuIcon, background: 'rgba(193,127,60,0.12)' }}>🏡</span>
+            <span style={styles.menuLabel}>
+              {activeHouse ? `내 집 관리 · ${activeHouse.title}` : '집 만들기'}
+            </span>
             <span style={styles.menuArrow}>›</span>
-          </div>
+          </button>
         </div>
 
         <div style={styles.menuSection}>
@@ -151,12 +194,14 @@ export default function MePage() {
           </div>
           <div style={{ display: 'flex', gap: 8, padding: '0 16px 12px' }}>
             <button
+              type="button"
               style={{ ...styles.syncBtn, ...(syncMode === 'show' ? styles.syncBtnActive : {}) }}
               onClick={handleGenerateCode}
             >
               코드 만들기
             </button>
             <button
+              type="button"
               style={{ ...styles.syncBtn, ...(syncMode === 'input' ? styles.syncBtnActive : {}) }}
               onClick={() => { setSyncMode('input'); setSyncMsg('') }}
             >
@@ -178,7 +223,7 @@ export default function MePage() {
                 maxLength={6}
                 placeholder="코드"
               />
-              <button style={styles.syncConfirmBtn} onClick={handleRedeemCode}>연결</button>
+              <button type="button" style={styles.syncConfirmBtn} onClick={handleRedeemCode}>연결</button>
             </div>
           )}
           {syncMsg && <div style={styles.syncMsg}>{syncMsg}</div>}
@@ -213,18 +258,30 @@ export default function MePage() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  errorBox: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    background: 'rgba(138,75,42,0.08)', border: '1px solid rgba(138,75,42,0.2)',
+    borderRadius: 12, padding: '12px 14px', marginBottom: 12,
+    fontSize: 13, color: '#8A4B2A',
+  },
+  retryBtn: {
+    flexShrink: 0, padding: '6px 12px', borderRadius: 999,
+    background: '#FEFCF8', border: '1px solid rgba(138,75,42,0.3)',
+    fontSize: 12, color: '#8A4B2A', cursor: 'pointer',
+  },
   menuSection: {
     background: '#FEFCF8', borderRadius: 16, border: '1px solid rgba(92,61,46,0.12)',
     overflow: 'hidden', marginBottom: 12,
   },
   menuItem: {
-    display: 'flex', alignItems: 'center', gap: 14,
-    padding: '14px 16px', borderBottom: '1px solid rgba(92,61,46,0.08)', cursor: 'pointer',
+    display: 'flex', alignItems: 'center', gap: 14, width: '100%',
+    padding: '14px 16px', border: 'none', borderBottom: '1px solid rgba(92,61,46,0.08)',
+    background: 'transparent', cursor: 'pointer', textAlign: 'left', font: 'inherit',
   },
-  menuIcon: { width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 },
-  menuLabel: { flex: 1, fontSize: 14, color: '#1C1208' },
-  menuBadge: { fontSize: 12, color: '#9A8470', fontWeight: 500 },
-  menuArrow: { fontSize: 16, color: '#9A8470' },
+  menuIcon: { width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 },
+  menuLabel: { flex: 1, fontSize: 14, color: '#1C1208', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  menuBadge: { fontSize: 12, color: '#9A8470', fontWeight: 500, flexShrink: 0 },
+  menuArrow: { fontSize: 16, color: '#9A8470', flexShrink: 0 },
   syncHeader: { padding: '16px 16px 8px', borderBottom: '1px solid rgba(92,61,46,0.08)' },
   syncTitle: { display: 'block', fontSize: 14, fontWeight: 600, color: '#1C1208', marginBottom: 2 },
   syncDesc: { display: 'block', fontSize: 11, color: '#9A8470' },

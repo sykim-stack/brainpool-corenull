@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOwnerKey } from '@/lib/ownerKey'
+import { pickActiveHouse, setActiveHouseId } from '@/lib/activeHouse'
 import { prepareUploadFile } from '@/lib/compressMedia'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
@@ -10,6 +11,7 @@ import HeroImageEditor, { HeroImagePosition } from '@/components/corenull/HeroIm
 
 // House 이미지 등록 — /write 업로드 파이프라인 재사용 + 클라이언트 압축.
 // 프로필(avatar)은 마당 Hero Ring에서만 다룬다. /me 에서는 제외.
+// 1인 N집: ?house= 로 지정된 집, 없으면 활성 집을 다룬다. 집 전환 칩 제공.
 
 type SlotKey = 'yard_image_url' | 'living_image_url'
 type HeroSlotKey = SlotKey
@@ -23,8 +25,10 @@ export default function HouseImagesPage() {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [ownerKey, setOwnerKey] = useState('')
+  const [houses, setHouses] = useState<any[]>([])
   const [house, setHouse] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [activeSlot, setActiveSlot] = useState<SlotKey | null>(null)
   const [editingHero, setEditingHero] = useState<HeroSlotKey | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -38,13 +42,36 @@ export default function HouseImagesPage() {
       setLoading(false)
       return
     }
-    fetch(`/api/corenull/houses?owner_key=${key}`)
-      .then((r) => r.json())
-      .then((d) => {
-        setHouse(d.data?.[0] || null)
+    fetch(`/api/corenull/houses?owner_key=${encodeURIComponent(key)}`)
+      .then(async (r) => {
+        const d = await r.json().catch(() => null)
+        if (!r.ok || !Array.isArray(d?.data)) throw new Error('houses_load_failed')
+        return d.data
+      })
+      .then((list) => {
+        setHouses(list)
+        const requestedId = new URLSearchParams(window.location.search).get('house')
+        const requested = requestedId ? list.find((h: any) => h.id === requestedId) : null
+        setHouse(requested || pickActiveHouse(list))
+        setLoading(false)
+      })
+      .catch(() => {
+        setLoadError(true)
         setLoading(false)
       })
   }, [])
+
+  const switchHouse = (next: any) => {
+    setHouse(next)
+    setActiveHouseId(next.id)
+    setMsg('')
+    router.replace(`/me/house?house=${encodeURIComponent(next.id)}`, { scroll: false })
+  }
+
+  const applyHouseUpdate = (updated: any) => {
+    setHouse(updated)
+    setHouses((prev) => prev.map((h) => (h.id === updated.id ? { ...h, ...updated } : h)))
+  }
 
   const pickSlot = (key: SlotKey) => {
     setActiveSlot(key)
@@ -91,7 +118,7 @@ export default function HouseImagesPage() {
       })
       const data = await res.json()
       if (data.data) {
-        setHouse(data.data)
+        applyHouseUpdate(data.data)
         setMsg('저장됐어요')
       } else {
         setMsg(data._error || '저장 실패')
@@ -115,7 +142,7 @@ export default function HouseImagesPage() {
     })
     const data = await res.json()
     if (data.data) {
-      setHouse(data.data)
+      applyHouseUpdate(data.data)
       setMsg('지웠어요')
     } else {
       setMsg(data._error || '삭제 실패')
@@ -137,7 +164,7 @@ export default function HouseImagesPage() {
     })
     const data = await res.json()
     if (data.data) {
-      setHouse(data.data)
+      applyHouseUpdate(data.data)
       setMsg('Hero 위치가 저장됐어요')
     } else {
       throw new Error(data._error || '위치 저장 실패')
@@ -149,6 +176,20 @@ export default function HouseImagesPage() {
       <div>
         <TopBar logo={<CoreNullLogo size="sm" />} title="집 이미지" />
         <div style={styles.loading}>…</div>
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div>
+        <TopBar logo={<CoreNullLogo size="sm" />} title="집 이미지" />
+        <div style={styles.empty} role="alert">
+          <p>집 정보를 불러오지 못했어요.</p>
+          <button type="button" style={styles.primaryBtn} onClick={() => window.location.reload()}>
+            다시 불러오기
+          </button>
+        </div>
       </div>
     )
   }
@@ -172,9 +213,24 @@ export default function HouseImagesPage() {
       <TopBar logo={<CoreNullLogo size="sm" />} title="집 이미지" />
       <div style={styles.body}>
         <p style={styles.lead}>
-          마당·거실 배경만 여기서 올려요.
+          {house.title}의 마당·거실 배경만 여기서 올려요.
           <span style={styles.leadSub}> 프로필 사진은 마당 Hero Ring에서 다뤄요.</span>
         </p>
+        {houses.length > 1 && (
+          <div style={styles.houseChips} role="group" aria-label="집 전환">
+            {houses.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                aria-pressed={h.id === house.id}
+                style={{ ...styles.houseChip, ...(h.id === house.id ? styles.houseChipActive : {}) }}
+                onClick={() => switchHouse(h)}
+              >
+                🏡 {h.title}
+              </button>
+            ))}
+          </div>
+        )}
         {msg && <div style={styles.msg}>{msg}</div>}
 
         {SLOTS.map((slot) => {
@@ -256,6 +312,12 @@ const styles: Record<string, React.CSSProperties> = {
   body: { padding: '16px 16px 40px' },
   lead: { fontSize: 15, color: '#1C1208', marginBottom: 16, lineHeight: 1.5 },
   leadSub: { fontSize: 12, color: '#9A8470' },
+  houseChips: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  houseChip: {
+    padding: '8px 14px', borderRadius: 999, background: '#F5F0E8',
+    border: '1px solid rgba(92,61,46,0.15)', fontSize: 13, color: '#5C4A35', cursor: 'pointer',
+  },
+  houseChipActive: { background: '#2C1810', color: '#FEFCF8', border: '1px solid #2C1810' },
   msg: {
     background: 'rgba(74,82,64,0.08)', borderRadius: 10, padding: '10px 12px',
     fontSize: 13, color: '#4A5240', marginBottom: 12,

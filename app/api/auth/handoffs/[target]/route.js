@@ -50,14 +50,6 @@ function hajunaiVisible(request) {
   return ownerKey !== '' && hajunaiAllowlist().includes(ownerKey)
 }
 
-// 버튼 표시 판정용. HajunAI 허용 여부만 알려준다.
-export async function GET(request) {
-  return Response.json(
-    { data: { hajunaiVisible: hajunaiVisible(request) } },
-    { headers: { 'Cache-Control': 'no-store' } },
-  )
-}
-
 function tokenFromRequest(request) {
   const authorization = request.headers.get('authorization') || ''
   const match = authorization.match(/^Bearer\s+(\S+)$/i)
@@ -73,6 +65,16 @@ function tokenFromRequest(request) {
   } catch {
     return ''
   }
+}
+
+// 버튼 표시 판정용. HajunAI 허용 여부와 공유 세션 보유 여부만 알려준다.
+// 세션 값 자체는 절대 내보내지 않는다 — 로그인리스 사용자에게 발급
+// 막다른 길 대신 연결 안내를 보여주기 위한 boolean이다.
+export async function GET(request) {
+  return Response.json(
+    { data: { hajunaiVisible: hajunaiVisible(request), handoffReady: tokenFromRequest(request) !== '' } },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }
 
 export async function POST(request, { params }) {
