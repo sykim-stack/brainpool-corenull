@@ -362,14 +362,11 @@ const handlePost = async (req, traceId) => {
       getOpenSeedPage,
       buildSeedMeta,
       isSeedEndPassed,
-      finalizeSeedIfDue,
     } = await import('@/lib/seedPeriod')
     const page = await getOpenSeedPage(supabase, room_id)
+    // 기간이 지났으면 열린 열매 상태. 글쓰기가 씨앗을 자동으로 닫지 않는다.
     if (page?.end_date && isSeedEndPassed(page.end_date)) {
-      await finalizeSeedIfDue(supabase, {
-        ...auth.room,
-        bloom_date: page.end_date || auth.room.bloom_date,
-      })
+      // 자리 선택 전까지 새 글은 씨앗 기록에 붙지 않는다
     } else if (page?.run_id) {
       insertMeta = {
         ...insertMeta,

@@ -32,6 +32,31 @@ function LibraryPageContent() {
   const [bookmarkError, setBookmarkError] = useState('')
   const router = useRouter()
 
+  // 서재는 씨앗 은행: 열매를 다시 심으면 더 큰 열매로 자란다 (만든 사람만)
+  const handleReseed = async (fruit: any) => {
+    const def = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+    const endDate = window.prompt('새 씨앗의 개화일 (YYYY-MM-DD)', def)
+    if (!endDate) return
+    try {
+      const res = await fetch('/api/corenull/seed-pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room_id: fruit.room_id,
+          owner_key: ownerKey,
+          start_post_id: fruit.id,
+          end_date: endDate,
+          title: fruit.content || null,
+        }),
+      })
+      const data = await res.json()
+      if (data.data) router.push(`/rooms/${fruit.room_id}`)
+      else window.alert('다시 심지 못했어요. 방 주인만 심을 수 있어요.')
+    } catch {
+      window.alert('다시 심지 못했어요.')
+    }
+  }
+
   const loadLibrary = useCallback(async (key: string) => {
     setLoading(true)
     setLoadError('')
@@ -391,13 +416,21 @@ function LibraryPageContent() {
             />
             ) : (
               library.harvested_fruits.map((fruit: any) => (
-                <PostCompactRow
-                  key={fruit.id}
-                  post={toPostBlockData(fruit)}
-                  thumbnailUrl={fruit.meta?.media?.find((m: any) => m.type === 'image')?.url}
-                  badges={['🍎 열매']}
-                  onClick={() => router.push(`/posts/${fruit.id}`)}
-                />
+                <div key={fruit.id}>
+                  <PostCompactRow
+                    post={toPostBlockData(fruit)}
+                    thumbnailUrl={fruit.meta?.media?.find((m: any) => m.type === 'image')?.url}
+                    badges={['🍎 열매']}
+                    onClick={() => router.push(`/posts/${fruit.id}`)}
+                  />
+                  <button
+                    type="button"
+                    style={styles.toggleBtn}
+                    onClick={() => handleReseed(fruit)}
+                  >
+                    🌱 다시 씨앗으로 심기
+                  </button>
+                </div>
               ))
             )}
           </div>

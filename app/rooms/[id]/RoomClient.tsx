@@ -52,7 +52,7 @@ function getCountdown(bloomDate: string | null) {
   const end = new Date(bloomDate)
   const now = new Date()
   const diff = end.getTime() - now.getTime()
-  if (diff <= 0) return { bloomed: true, label: '꽃이 피었어요' }
+  if (diff <= 0) return { bloomed: true, label: '🍎 열매가 열렸어요' }
   const days = Math.ceil(diff / (1000 * 60 * 60 * 24))
   return { bloomed: false, label: `개화까지 ${days}일` }
 }
@@ -75,6 +75,7 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
   /** 방 단위 열매 (1 Room · 1 Fruit). 글마다가 아니라 개화 배너에서 다룸 */
   const [fruit, setFruit] = useState<any | null>(null)
   const [fruitLoading, setFruitLoading] = useState(false)
+  const [placed, setPlaced] = useState<string | null>(null)
 
   useEffect(() => {
       try {
@@ -94,7 +95,7 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
 
   const isOwner = house?.owner_key === ownerKey
   const canWrite = isOwner || isMember
-  const countdown = room?.seed_mode ? getCountdown(room.bloom_date) : null
+  const countdown = room?.seed_mode || placed ? getCountdown(room.bloom_date) : null
   const isHarvested = !!(fruit?.harvested_at)
 
   const handleMakeFruit = async () => {
@@ -114,6 +115,25 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
       })
       const data = await res.json()
       if (data.data) setFruit(data.data)
+    } catch { /* ignore */ }
+    setFruitLoading(false)
+  }
+
+  const handlePlace = async (place: 'yard' | 'study') => {
+    if (!room || !ownerKey || fruitLoading) return
+    setFruitLoading(true)
+    try {
+      const res = await fetch('/api/corenull/seed-pages', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'place', room_id: room.id, owner_key: ownerKey, place }),
+      })
+      const data = await res.json()
+      if (data.data) {
+        setFruit(data.data.fruit)
+        setPlaced(place)
+        setRoom((r) => (r ? { ...r, seed_mode: false } : r))
+      }
     } catch { /* ignore */ }
     setFruitLoading(false)
   }
@@ -349,27 +369,22 @@ if (loading) {
             </div>
           </div>
           {countdown.bloomed && isOwner && (
-            <div style={countdownRight}>
-              {!fruit ? (
-                <button
-                  type="button"
-                  style={fruitBtn}
-                  onClick={handleMakeFruit}
-                  disabled={fruitLoading}
-                >
-                  {fruitLoading ? '…' : '🍎 열매 만들기'}
-                </button>
-              ) : isHarvested ? (
-                <span style={harvestedBadge}>수확 완료</span>
+            <div style={{ ...countdownRight, gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {placed ? (
+                <span style={harvestedBadge}>
+                  {placed === 'yard' ? '🏡 마당에 열매글로 남았어요' : '📚 서재로 보냈어요'}
+                </span>
               ) : (
-                <button
-                  type="button"
-                  style={harvestBtn}
-                  onClick={handleHarvest}
-                  disabled={fruitLoading}
-                >
-                  {fruitLoading ? '…' : '수확하기'}
-                </button>
+                <>
+                  <button type="button" style={fruitBtn} disabled={fruitLoading}
+                    onClick={() => handlePlace('yard')}>
+                    {fruitLoading ? '…' : '🏡 마당에 두기'}
+                  </button>
+                  <button type="button" style={harvestBtn} disabled={fruitLoading}
+                    onClick={() => handlePlace('study')}>
+                    {fruitLoading ? '…' : '📚 서재로 보내기'}
+                  </button>
+                </>
               )}
             </div>
           )}
