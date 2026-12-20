@@ -10,18 +10,19 @@ import FootprintHouseGroup, {
   groupFootprintsByHouse,
 } from '@/components/blocks/FootprintHouseGroup'
 import PostCompactRow from '@/components/blocks/PostCompactRow'
+import HeroBlock from '@/components/blocks/HeroBlock'
 import { PostBlockData } from '@/components/blocks/PostBlock'
 
 type Tab = 'footprints' | 'saved' | 'posts' | 'fruits'
 
-const TAB_IDS: Tab[] = ['footprints', 'saved', 'posts', 'fruits']
+const TAB_IDS: Tab[] = ['fruits', 'saved', 'posts', 'footprints']
 
 function LibraryPageContent() {
   const searchParams = useSearchParams()
   const requestedTab = searchParams.get('tab') as Tab | null
   const [library, setLibrary] = useState<any>(null)
   const [activeTab, setActiveTab] = useState<Tab>(
-    requestedTab && TAB_IDS.includes(requestedTab) ? requestedTab : 'footprints'
+    requestedTab && TAB_IDS.includes(requestedTab) ? requestedTab : 'fruits'
   )
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -92,16 +93,22 @@ function LibraryPageContent() {
     )
   }
 
+  const fruitCount = library?.harvested_fruits?.length || 0
+  const savedCount =
+    (library?.saved_rooms?.length || 0) + (library?.saved_posts?.length || 0)
+  const postCount = library?.my_posts?.length || 0
   const tabs = [
+    { id: 'fruits', label: '🍎 열매', count: fruitCount },
+    { id: 'saved', label: '🔖 관심', count: savedCount },
+    { id: 'posts', label: '📝 내 글', count: postCount },
     { id: 'footprints', label: '👣 발자취', count: footprintGroups.length },
-    {
-      id: 'saved',
-      label: '🔖 관심',
-      count: (library?.saved_rooms?.length || 0) + (library?.saved_posts?.length || 0),
-    },
-    { id: 'posts', label: '📝 내 글', count: library?.my_posts?.length || 0 },
-    { id: 'fruits', label: '🍎 열매', count: library?.harvested_fruits?.length || 0 },
   ]
+  // 열매가 쌓일수록 서재 나이테가 하나씩 차오른다. 1·4·9·16…개에서 늘어난다.
+  const archiveRingCount = Math.min(7, Math.floor(Math.sqrt(fruitCount)))
+  const archiveRings = Array.from({ length: archiveRingCount }, (_, index) => ({
+    index,
+    weight: Math.max(0.22, 0.72 - index * 0.08),
+  }))
 
   const toPostBlockData = (m: any): PostBlockData => ({
     id: m.id,
@@ -114,7 +121,23 @@ function LibraryPageContent() {
     <div>
       <TopBar logo={<CoreNullLogo size="sm" />} title="서재" />
 
-      <div style={styles.tabRow}>
+      <div className="cn-library-section" style={{ animationDelay: '0ms' }}>
+        <HeroBlock
+          variant="living"
+          background={{
+            imageUrl: '/alley/corridor-02.jpg',
+            gradient: 'linear-gradient(135deg, #5C4A35 0%, #8A6F52 60%, #D8C4A8 100%)',
+          }}
+          ring={{ rings: archiveRings }}
+          avatar={<span style={{ fontSize: 42 }}>📚</span>}
+          doorplate={{
+            title: '서재',
+            description: `수확된 열매와 기억이 머무는 곳 · 열매 ${fruitCount} · 관심 ${savedCount} · 내 글 ${postCount}`,
+          }}
+        />
+      </div>
+
+      <div className="cn-library-section" style={{ ...styles.tabRow, animationDelay: '90ms' }}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -127,12 +150,22 @@ function LibraryPageContent() {
         ))}
       </div>
 
-      <div style={styles.body}>
+      <div
+        key={activeTab}
+        className="cn-library-section cn-library-tab-panel"
+        style={{ ...styles.body, animationDelay: '180ms' }}
+      >
         {/* 발자취 — 집 묶음. 탭하면 방문 방 펼침 */}
         {activeTab === 'footprints' && (
           <div style={styles.list}>
             {footprintGroups.length === 0 ? (
-              <Empty emoji="👣" text="아직 방문한 곳이 없어요" />
+              <Empty
+                emoji="👣"
+                title="아직 발자취가 없어요"
+                text="광장에서 이웃의 방을 만나면 그 길이 여기에 남아요."
+                ctaLabel="광장에서 발견하기"
+                onCta={() => router.push('/plaza')}
+              />
             ) : (
               footprintGroups.map((g) => (
                 <FootprintHouseGroup
@@ -201,7 +234,13 @@ function LibraryPageContent() {
             )}
             {(library?.saved_rooms || []).length === 0 &&
               (library?.saved_posts || []).length === 0 && (
-                <Empty emoji="🔖" text="관심이 없어요" />
+                <Empty
+                  emoji="🔖"
+                  title="아직 꽂아둔 관심이 없어요"
+                  text="마음에 닿은 방과 글을 관심으로 남기면 서재 책장에 모여요."
+                  ctaLabel="광장에서 발견하기"
+                  onCta={() => router.push('/plaza')}
+                />
               )}
           </div>
         )}
@@ -209,7 +248,13 @@ function LibraryPageContent() {
         {activeTab === 'posts' && (
           <div style={styles.list}>
             {(library?.my_posts || []).length === 0 ? (
-              <Empty emoji="📝" text="아직 쓴 이야기가 없어요" />
+              <Empty
+              emoji="📝"
+              title="아직 쓴 이야기가 없어요"
+              text="첫 이야기를 남기면 내 글 책장이 열리고, 자란 글은 열매로 돌아와요."
+              ctaLabel="첫 이야기 쓰기"
+              onCta={() => router.push('/write')}
+            />
             ) : (
               library.my_posts.map((post: any) => (
                 <PostCompactRow
@@ -230,7 +275,13 @@ function LibraryPageContent() {
         {activeTab === 'fruits' && (
           <div style={styles.list}>
             {(library?.harvested_fruits || []).length === 0 ? (
-              <Empty emoji="🍎" text="아직 수확된 열매가 없어요" />
+              <Empty
+              emoji="🍎"
+              title="아직 수확된 열매가 없어요"
+              text="씨앗방에서 자란 이야기가 열매가 되면 이곳에 오래 머물러요."
+              ctaLabel="거실에서 씨앗 돌보기"
+              onCta={() => router.push('/living')}
+            />
             ) : (
               library.harvested_fruits.map((fruit: any) => (
                 <PostCompactRow
@@ -257,11 +308,32 @@ export default function LibraryPage() {
   )
 }
 
-function Empty({ emoji, text }: { emoji: string; text: string }) {
+function Empty({
+  emoji,
+  title,
+  text,
+  ctaLabel,
+  onCta,
+}: {
+  emoji: string
+  title: string
+  text: string
+  ctaLabel: string
+  onCta: () => void
+}) {
   return (
-    <div style={{ textAlign: 'center', padding: '48px 24px' }}>
-      <div style={{ fontSize: 40, marginBottom: 12 }}>{emoji}</div>
-      <p style={{ fontSize: 14, color: '#9A8470', lineHeight: 1.6 }}>{text}</p>
+    <div className="cn-library-empty">
+      <div className="cn-library-empty-shelves" aria-hidden>
+        <span />
+        <span />
+        <span />
+      </div>
+      <div style={styles.emptyEmoji}>{emoji}</div>
+      <h2 style={styles.emptyTitle}>{title}</h2>
+      <p style={styles.emptyText}>{text}</p>
+      <button type="button" style={styles.emptyCta} onClick={onCta}>
+        {ctaLabel}
+      </button>
     </div>
   )
 }
@@ -331,6 +403,37 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 13,
     fontWeight: 600,
     cursor: 'pointer',
+  },
+  emptyEmoji: { position: 'relative', zIndex: 1, fontSize: 40, marginBottom: 10 },
+  emptyTitle: {
+    position: 'relative',
+    zIndex: 1,
+    fontSize: 16,
+    color: '#2C1810',
+    margin: '0 0 8px',
+    fontWeight: 600,
+  },
+  emptyText: {
+    position: 'relative',
+    zIndex: 1,
+    maxWidth: 360,
+    fontSize: 14,
+    color: '#7A6655',
+    lineHeight: 1.65,
+    margin: '0 0 18px',
+  },
+  emptyCta: {
+    position: 'relative',
+    zIndex: 1,
+    border: 'none',
+    borderRadius: 999,
+    padding: '10px 18px',
+    background: '#4A5240',
+    color: '#FEFCF8',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    boxShadow: '0 6px 16px rgba(74,82,64,0.22)',
   },
   body: { padding: '16px' },
   subTitle: {

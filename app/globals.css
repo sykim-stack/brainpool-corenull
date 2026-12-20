@@ -787,3 +787,58 @@ body {
   .cn-living-page[data-dir="prev"],
   .cn-corridor-post-fade { animation: none; }
 }
+
+/* 서재: 열매·기억 아카이브 공간화
+   히어로→탭→책장 순으로 거실과 같은 곡선으로 들어오고, 탭을 바꿀 때
+   책장 내용만 짧게 다시 앉는다. 빈 책장은 책등 실루엣과 램프 온기로
+   비어 있음이 아니라 아직 채워지는 자리로 읽히게 한다. */
+.cn-library-section {
+  animation: cn-living-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cn-library-tab-panel {
+  animation-name: cn-corridor-post-fade;
+  animation-duration: 0.35s;
+}
+.cn-library-empty {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 42px 24px 38px;
+  border-radius: 16px;
+  border: 1px solid rgba(92,61,46,0.12);
+  background:
+    radial-gradient(ellipse 72% 58% at 50% 8%, rgba(255,226,170,0.62) 0%, rgba(255,226,170,0) 68%),
+    linear-gradient(180deg, #FBF4E6 0%, #F3E8D2 58%, #EADCC2 100%);
+}
+.cn-library-empty-shelves {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.cn-library-empty-shelves span {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(92,61,46,0.30) 0 10px,
+      rgba(193,127,60,0.28) 10px 18px,
+      rgba(74,82,64,0.30) 18px 29px,
+      rgba(92,61,46,0.16) 29px 42px
+    );
+  box-shadow: 0 7px 0 rgba(92,61,46,0.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-library-section,
+  .cn-library-tab-panel { animation: none; }
+}
