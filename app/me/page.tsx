@@ -3,19 +3,27 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOwnerKey, setOwnerKey as persistOwnerKey } from '@/lib/ownerKey'
-import { pickActiveHouse } from '@/lib/activeHouse'
+import { pickActiveHouse, setActiveHouseId } from '@/lib/activeHouse'
+import { buildHouseRingData } from '@/lib/houseRings'
+import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import TopBar from '@/components/blocks/TopBar'
+import HeroBlock from '@/components/blocks/HeroBlock'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import OwnerGate from '@/components/corenull/OwnerGate'
 import AppHandoffButtons from '@/components/corenull/AppHandoffButtons'
 import { useGoogleLogin } from '@/hooks/useGoogleLogin'
 import { useInAppBrowser, InAppBrowserNotice } from '@/components/corenull/InAppBrowserGate'
 
-// /me — 현관으로 세우기 1단계: 진입·흐름 마감.
-// 배지 숫자는 가는 곳과 맞춘다(서재=열매, 이웃=활성 집 기준 받은 신청).
-// 로딩·실패를 조용히 0으로 숨기지 않는다.
+// /me — 현관. 대문 안쪽, 집으로 들어가는 길목.
+// 문패(집 이름·커버·나이테·날씨) → 방으로 가는 문(서재·내 글·이웃·집 손보기)
+// → 열쇠걸이(기기 연결·Google 복구 열쇠·다른 앱 연결).
+// 로그인리스가 기본이고 Google은 집을 잃었을 때 되찾는 열쇠다.
 
 type LoadState = 'loading' | 'ready' | 'error'
+
+const LANG_FLAG: Record<string, string> = {
+  ko: '🇰🇷', vi: '🇻🇳', en: '🇺🇸', ja: '🇯🇵', zh: '🇨🇳',
+}
 
 export default function MePage() {
   const [library, setLibrary] = useState<any>(null)
@@ -24,8 +32,8 @@ export default function MePage() {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [myHouses, setMyHouses] = useState<any[]>([])
   const [pendingReceived, setPendingReceived] = useState<number | null>(null)
+  const [acceptedNeighbors, setAcceptedNeighbors] = useState(0)
   const [syncCode, setSyncCode] = useState('')
-  const [syncExpiry, setSyncExpiry] = useState<Date | null>(null)
   const [inputCode, setInputCode] = useState('')
   const [syncMode, setSyncMode] = useState<'none' | 'show' | 'input'>('none')
   const [syncMsg, setSyncMsg] = useState('')
@@ -50,10 +58,11 @@ export default function MePage() {
       setMyHouses(h.data)
       setLoadState('ready')
 
-      // 이웃 배지는 이웃 페이지와 같은 활성 집 기준.
+      // 이웃 숫자는 이웃 페이지와 같은 활성 집 기준.
       const activeHouse = pickActiveHouse(h.data)
       if (!activeHouse) {
         setPendingReceived(0)
+        setAcceptedNeighbors(0)
         return
       }
       try {
@@ -63,6 +72,7 @@ export default function MePage() {
         setPendingReceived(
           nb.data.filter((n: any) => n.status === 'pending' && n.direction === 'incoming').length
         )
+        setAcceptedNeighbors(nb.data.filter((n: any) => n.status === 'accepted').length)
       } catch {
         setPendingReceived(null)
       }
@@ -85,6 +95,7 @@ export default function MePage() {
   function handleGoogleConnect(ownerKey: string) {
     persistOwnerKey(ownerKey)
     setSyncMsg('✅ 기존 집 복구 완료. Google 계정으로 기존 주인을 찾았습니다.')
+    void load(ownerKey)
   }
 
   const handleGenerateCode = async () => {
@@ -97,7 +108,6 @@ export default function MePage() {
     const data = await res.json()
     if (data.data?.code) {
       setSyncCode(data.data.code)
-      setSyncExpiry(new Date(Date.now() + 10 * 60 * 1000))
       setSyncMode('show')
       setSyncMsg('')
     } else {
@@ -126,25 +136,114 @@ export default function MePage() {
   }
 
   const activeHouse = pickActiveHouse(myHouses)
-  const handleHouseManage = () => {
-    if (activeHouse) router.push(`/me/house?house=${encodeURIComponent(activeHouse.id)}`)
-    else router.push('/houses/create')
+  const roomCount = activeHouse?.corenull_rooms?.length || 0
+  const fruitCount = library?.harvested_fruits?.length || 0
+  const postCount = library?.my_posts?.length || 0
+  const badge = (count: number) =>
+    loadState === 'loading' ? '…' : loadState === 'error' ? '—' : String(count)
+
+  const switchHouse = (house: any) => {
+    setActiveHouseId(house.id)
+    setMyHouses((prev) => [...prev])
+    void load(ownerKey)
   }
 
   if (!ownerReady) return null
   if (!ownerKey) return <OwnerGate />
 
-  const fruitCount = library?.harvested_fruits?.length || 0
-  const postCount = library?.my_posts?.length || 0
-  const badge = (count: number) =>
-    loadState === 'loading' ? '…' : loadState === 'error' ? '—' : count
+  const doors = [
+    {
+      icon: '📚',
+      label: '서재',
+      desc: '열매와 기억이 머무는 방',
+      count: `열매 ${badge(fruitCount)}`,
+      onClick: () => router.push('/me/library?tab=fruits'),
+    },
+    {
+      icon: '📝',
+      label: '내 글',
+      desc: '내가 남긴 이야기',
+      count: badge(postCount),
+      onClick: () => router.push('/me/library?tab=posts'),
+    },
+    {
+      icon: '🤝',
+      label: '이웃',
+      desc: pendingReceived && pendingReceived > 0 ? `받은 신청 ${pendingReceived}건이 기다려요` : '골목에서 맺은 인연',
+      count: badge(acceptedNeighbors),
+      onClick: () => router.push('/me/neighbors'),
+    },
+    {
+      icon: '🏡',
+      label: activeHouse ? '집 손보기' : '집 만들기',
+      desc: activeHouse ? '마당·거실 배경 바꾸기' : '아직 내 집이 없어요',
+      count: '',
+      onClick: () =>
+        activeHouse
+          ? router.push(`/me/house?house=${encodeURIComponent(activeHouse.id)}`)
+          : router.push('/houses/create'),
+    },
+  ]
 
   return (
     <div>
-      <TopBar logo={<CoreNullLogo size="sm" />} title="나" />
+      <TopBar logo={<CoreNullLogo size="sm" />} title="현관" />
       {isInApp && <InAppBrowserNotice name={inAppName} />}
 
-      <div style={{ padding: '16px 16px 40px' }}>
+      {/* 문패 — 실내 변형이라 비·눈 입자 대신 창가 빛·램프 온기로 날씨를 읽는다 */}
+      <div className="cn-library-section" style={{ animationDelay: '0ms' }}>
+        <HeroBlock
+          variant="living"
+          background={houseHeroBackground(activeHouse, 'living')}
+          ring={buildHouseRingData({
+            createdAt: activeHouse?.created_at,
+            roomCount,
+            neighborCount: acceptedNeighbors,
+          })}
+          avatar={
+            houseAvatarUrl(activeHouse) ? (
+              <img
+                src={houseAvatarUrl(activeHouse)!}
+                alt=""
+                style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}
+              />
+            ) : (
+              <span style={{ fontSize: 42 }}>🏡</span>
+            )
+          }
+          doorplate={{
+            langFlag: activeHouse ? LANG_FLAG[activeHouse.primary_language] : undefined,
+            title: activeHouse?.title || '현관',
+            description: activeHouse
+              ? '대문 안쪽, 집으로 들어가는 길목'
+              : '아직 집이 없어요. 집을 만들면 이곳이 내 현관이 돼요',
+            roomCount: activeHouse ? roomCount : undefined,
+            neighborCount: activeHouse ? acceptedNeighbors : undefined,
+            cta: activeHouse
+              ? undefined
+              : { label: '집 만들기', onClick: () => router.push('/houses/create') },
+          }}
+          doorplateHandles={
+            myHouses.length > 1 ? (
+              <div style={styles.houseChips} role="group" aria-label="집 전환">
+                {myHouses.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    aria-pressed={h.id === activeHouse?.id}
+                    style={{ ...styles.houseChip, ...(h.id === activeHouse?.id ? styles.houseChipActive : {}) }}
+                    onClick={() => switchHouse(h)}
+                  >
+                    🏡 {h.title}
+                  </button>
+                ))}
+              </div>
+            ) : undefined
+          }
+        />
+      </div>
+
+      <div style={styles.body}>
         {loadState === 'error' && (
           <div style={styles.errorBox} role="alert">
             <span>현관 정보를 불러오지 못했어요.</span>
@@ -154,110 +253,110 @@ export default function MePage() {
           </div>
         )}
 
-        <div style={styles.menuSection}>
-          <button type="button" style={styles.menuItem} onClick={() => router.push('/me/library?tab=fruits')}>
-            <span style={{ ...styles.menuIcon, background: 'rgba(74,124,63,0.12)' }}>📚</span>
-            <span style={styles.menuLabel}>서재</span>
-            <span style={styles.menuBadge}>열매 {badge(fruitCount)}</span>
-            <span style={styles.menuArrow}>›</span>
-          </button>
-          <button type="button" style={styles.menuItem} onClick={() => router.push('/me/library?tab=posts')}>
-            <span style={{ ...styles.menuIcon, background: 'rgba(58,82,120,0.12)' }}>📝</span>
-            <span style={styles.menuLabel}>내 글</span>
-            <span style={styles.menuBadge}>{badge(postCount)}</span>
-            <span style={styles.menuArrow}>›</span>
-          </button>
-          <button type="button" style={styles.menuItem} onClick={() => router.push('/me/neighbors')}>
-            <span style={{ ...styles.menuIcon, background: 'rgba(193,127,60,0.12)' }}>🤝</span>
-            <span style={styles.menuLabel}>이웃</span>
-            {pendingReceived !== null && pendingReceived > 0 && (
-              <span style={styles.menuBadge}>받은 신청 {pendingReceived}</span>
-            )}
-            <span style={styles.menuArrow}>›</span>
-          </button>
-        </div>
-
-        <div style={styles.menuSection}>
-          <button type="button" style={styles.menuItem} onClick={handleHouseManage}>
-            <span style={{ ...styles.menuIcon, background: 'rgba(193,127,60,0.12)' }}>🏡</span>
-            <span style={styles.menuLabel}>
-              {activeHouse ? `내 집 관리 · ${activeHouse.title}` : '집 만들기'}
-            </span>
-            <span style={styles.menuArrow}>›</span>
-          </button>
-        </div>
-
-        <div style={styles.menuSection}>
-          <div style={styles.syncHeader}>
-            <span style={styles.syncTitle}>🔗 기기 연결</span>
-            <span style={styles.syncDesc}>다른 기기에서 같은 Owner로 들어가려면</span>
-          </div>
-          <div style={{ display: 'flex', gap: 8, padding: '0 16px 12px' }}>
-            <button
-              type="button"
-              style={{ ...styles.syncBtn, ...(syncMode === 'show' ? styles.syncBtnActive : {}) }}
-              onClick={handleGenerateCode}
-            >
-              코드 만들기
+        {/* 방으로 가는 문들 */}
+        <div className="cn-library-section" style={{ ...styles.doors, animationDelay: '90ms' }}>
+          {doors.map((door) => (
+            <button key={door.label} type="button" style={styles.door} onClick={door.onClick}>
+              <span style={styles.doorIcon}>{door.icon}</span>
+              <span style={styles.doorLabel}>{door.label}</span>
+              <span style={styles.doorDesc}>{door.desc}</span>
+              {door.count && <span style={styles.doorCount}>{door.count}</span>}
             </button>
-            <button
-              type="button"
-              style={{ ...styles.syncBtn, ...(syncMode === 'input' ? styles.syncBtnActive : {}) }}
-              onClick={() => { setSyncMode('input'); setSyncMsg('') }}
-            >
-              코드 입력
+          ))}
+        </div>
+
+        {loadState === 'ready' && activeHouse && acceptedNeighbors === 0 && (
+          <div className="cn-library-section" style={{ ...styles.emptyScene, animationDelay: '140ms' }}>
+            <div style={styles.emptyEmoji}>🌱</div>
+            <p style={styles.emptyTitle}>아직 이웃이 없어요</p>
+            <p style={styles.emptyText}>광장 골목을 걸어보면 마음에 드는 집을 만날 수 있어요.</p>
+            <button type="button" style={styles.emptyCta} onClick={() => router.push('/plaza')}>
+              광장에서 발견하기
             </button>
           </div>
-          {syncMode === 'show' && syncCode && (
-            <div style={styles.syncBox}>
-              <div style={styles.syncCode}>{syncCode}</div>
-              <div style={styles.syncExpiry}>10분 안에 입력하세요</div>
-            </div>
-          )}
-          {syncMode === 'input' && (
-            <div style={styles.syncBox}>
-              <input
-                style={styles.syncInput}
-                value={inputCode}
-                onChange={(e) => setInputCode(e.target.value.toUpperCase())}
-                maxLength={6}
-                placeholder="코드"
-              />
-              <button type="button" style={styles.syncConfirmBtn} onClick={handleRedeemCode}>연결</button>
-            </div>
-          )}
-          {syncMsg && <div style={styles.syncMsg}>{syncMsg}</div>}
-        </div>
+        )}
 
-        <div style={styles.menuSection}>
-          <div style={styles.syncHeader}>
-            <span style={styles.syncTitle}>🔗 Google 계정 연결</span>
-            <span style={styles.syncDesc}>Chrome/Edge/Safari에서 Google 로그인 후 계정 연결</span>
-          </div>
-          <div style={styles.googleConnectBox}>
-            {googleAvailable ? (
-              <div ref={googleRef} style={styles.googleBtnWrap} />
-            ) : googleError ? (
-              <div style={styles.syncHint}>Google 버튼을 불러오지 못했어요.</div>
-            ) : (
-              <div style={styles.syncHint}>Google 연결은 관리자 설정 중입니다.</div>
+        {/* 열쇠걸이 — 연결은 현관 구석에 접어 둔다 */}
+        <details className="cn-library-section" style={{ ...styles.keyRack, animationDelay: '180ms' }}>
+          <summary style={styles.keyRackSummary}>
+            <span>🗝️ 열쇠걸이</span>
+            <span style={styles.keyRackHint}>기기 연결 · Google 복구 열쇠 · 다른 앱 연결</span>
+          </summary>
+
+          <div style={styles.keySection}>
+            <div style={styles.keyTitle}>기기 연결</div>
+            <div style={styles.keyDesc}>다른 기기에서 같은 집으로 들어가려면</div>
+            <div style={{ display: 'flex', gap: 8, padding: '0 16px 12px' }}>
+              <button
+                type="button"
+                style={{ ...styles.syncBtn, ...(syncMode === 'show' ? styles.syncBtnActive : {}) }}
+                onClick={handleGenerateCode}
+              >
+                코드 만들기
+              </button>
+              <button
+                type="button"
+                style={{ ...styles.syncBtn, ...(syncMode === 'input' ? styles.syncBtnActive : {}) }}
+                onClick={() => { setSyncMode('input'); setSyncMsg('') }}
+              >
+                코드 입력
+              </button>
+            </div>
+            {syncMode === 'show' && syncCode && (
+              <div style={styles.syncBox}>
+                <div style={styles.syncCode}>{syncCode}</div>
+                <div style={styles.syncExpiry}>10분 안에 입력하세요</div>
+              </div>
             )}
+            {syncMode === 'input' && (
+              <div style={styles.syncBox}>
+                <input
+                  style={styles.syncInput}
+                  value={inputCode}
+                  onChange={(e) => setInputCode(e.target.value.toUpperCase())}
+                  maxLength={6}
+                  placeholder="코드"
+                />
+                <button type="button" style={styles.syncConfirmBtn} onClick={handleRedeemCode}>연결</button>
+              </div>
+            )}
+            {syncMsg && <div style={styles.syncMsg}>{syncMsg}</div>}
           </div>
-        </div>
 
-        <div style={styles.menuSection}>
-          <div style={styles.syncHeader}>
-            <span style={styles.syncTitle}>🔗 다른 앱으로 연결</span>
-            <span style={styles.syncDesc}>같은 Owner로 다른 앱 열기</span>
+          <div style={styles.keySection}>
+            <div style={styles.keyTitle}>Google 복구 열쇠</div>
+            <div style={styles.keyDesc}>
+              평소에는 로그인 없이 지내요. 기기를 바꾸거나 집을 잃어버렸을 때 되찾는 열쇠예요.
+            </div>
+            <div style={styles.googleConnectBox}>
+              {googleAvailable ? (
+                <div ref={googleRef} style={styles.googleBtnWrap} />
+              ) : googleError ? (
+                <div style={styles.syncHint}>Google 버튼을 불러오지 못했어요.</div>
+              ) : (
+                <div style={styles.syncHint}>Google 연결은 관리자 설정 중입니다.</div>
+              )}
+            </div>
           </div>
-          <AppHandoffButtons />
-        </div>
+
+          <div style={styles.keySection}>
+            <div style={styles.keyTitle}>다른 앱으로 연결</div>
+            <div style={styles.keyDesc}>같은 주인으로 다른 앱 열기</div>
+            <AppHandoffButtons />
+          </div>
+        </details>
       </div>
     </div>
   )
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  body: {
+    width: 'min(680px, calc(100% - 32px))',
+    margin: '0 auto',
+    padding: '16px 0 40px',
+    boxSizing: 'border-box',
+  },
   errorBox: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
     background: 'rgba(138,75,42,0.08)', border: '1px solid rgba(138,75,42,0.2)',
@@ -269,22 +368,62 @@ const styles: Record<string, React.CSSProperties> = {
     background: '#FEFCF8', border: '1px solid rgba(138,75,42,0.3)',
     fontSize: 12, color: '#8A4B2A', cursor: 'pointer',
   },
-  menuSection: {
+  houseChips: {
+    display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10,
+  },
+  houseChip: {
+    padding: '6px 12px', borderRadius: 999, background: 'rgba(254,252,248,0.75)',
+    border: '1px solid rgba(92,61,46,0.2)', fontSize: 12, color: '#5C4A35', cursor: 'pointer',
+  },
+  houseChipActive: { background: '#2C1810', color: '#FEFCF8', border: '1px solid #2C1810' },
+  doors: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+    gap: 10,
+    marginBottom: 12,
+  },
+  door: {
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4,
+    padding: '16px 14px', borderRadius: 16, textAlign: 'left', font: 'inherit',
+    background: 'linear-gradient(180deg, #FEFCF8 0%, #F7EFE0 100%)',
+    border: '1px solid rgba(92,61,46,0.14)',
+    boxShadow: 'inset 0 0 0 3px rgba(254,252,248,0.6), 0 2px 8px rgba(92,61,46,0.06)',
+    cursor: 'pointer', minWidth: 0,
+  },
+  doorIcon: { fontSize: 24, marginBottom: 2 },
+  doorLabel: { fontSize: 15, fontWeight: 600, color: '#1C1208' },
+  doorDesc: { fontSize: 11, color: '#9A8470', lineHeight: 1.45 },
+  doorCount: {
+    marginTop: 4, fontSize: 11, fontWeight: 600, color: '#8A5A22',
+    background: 'rgba(193,127,60,0.12)', borderRadius: 999, padding: '2px 8px',
+  },
+  emptyScene: {
+    display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
+    padding: '30px 24px 26px', borderRadius: 16, marginBottom: 12,
+    border: '1px solid rgba(92,61,46,0.12)',
+    background:
+      'radial-gradient(ellipse 72% 58% at 50% 8%, rgba(255,226,170,0.62) 0%, rgba(255,226,170,0) 68%), linear-gradient(180deg, #FBF4E6 0%, #F3E8D2 58%, #EADCC2 100%)',
+  },
+  emptyEmoji: { fontSize: 34, marginBottom: 8 },
+  emptyTitle: { fontSize: 14, fontWeight: 600, color: '#2C1810', margin: '0 0 4px' },
+  emptyText: { fontSize: 12, color: '#7A6650', margin: '0 0 14px', lineHeight: 1.5 },
+  emptyCta: {
+    padding: '9px 18px', borderRadius: 999, background: '#2C1810', color: '#FEFCF8',
+    border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+  },
+  keyRack: {
     background: '#FEFCF8', borderRadius: 16, border: '1px solid rgba(92,61,46,0.12)',
-    overflow: 'hidden', marginBottom: 12,
+    overflow: 'hidden',
   },
-  menuItem: {
-    display: 'flex', alignItems: 'center', gap: 14, width: '100%',
-    padding: '14px 16px', border: 'none', borderBottom: '1px solid rgba(92,61,46,0.08)',
-    background: 'transparent', cursor: 'pointer', textAlign: 'left', font: 'inherit',
+  keyRackSummary: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    padding: '14px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#5C4A35',
+    listStyle: 'none',
   },
-  menuIcon: { width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 },
-  menuLabel: { flex: 1, fontSize: 14, color: '#1C1208', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  menuBadge: { fontSize: 12, color: '#9A8470', fontWeight: 500, flexShrink: 0 },
-  menuArrow: { fontSize: 16, color: '#9A8470', flexShrink: 0 },
-  syncHeader: { padding: '16px 16px 8px', borderBottom: '1px solid rgba(92,61,46,0.08)' },
-  syncTitle: { display: 'block', fontSize: 14, fontWeight: 600, color: '#1C1208', marginBottom: 2 },
-  syncDesc: { display: 'block', fontSize: 11, color: '#9A8470' },
+  keyRackHint: { fontSize: 11, fontWeight: 400, color: '#9A8470', textAlign: 'right' },
+  keySection: { borderTop: '1px solid rgba(92,61,46,0.08)', paddingTop: 12 },
+  keyTitle: { fontSize: 13, fontWeight: 600, color: '#1C1208', padding: '0 16px 2px' },
+  keyDesc: { fontSize: 11, color: '#9A8470', padding: '0 16px 10px', lineHeight: 1.5 },
   syncBtn: {
     flex: 1, padding: '10px', borderRadius: 10,
     background: '#F5F0E8', border: '1px solid rgba(92,61,46,0.12)',
