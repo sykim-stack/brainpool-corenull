@@ -28,6 +28,8 @@ function LibraryPageContent() {
   const [loadError, setLoadError] = useState('')
   const [ownerKey, setOwnerKey] = useState('')
   const [ownerReady, setOwnerReady] = useState(false)
+  const [bookmarkBusyId, setBookmarkBusyId] = useState('')
+  const [bookmarkError, setBookmarkError] = useState('')
   const router = useRouter()
 
   const loadLibrary = useCallback(async (key: string) => {
@@ -66,6 +68,45 @@ function LibraryPageContent() {
   const selectTab = (tab: Tab) => {
     setActiveTab(tab)
     router.replace(`/me/library?tab=${tab}`, { scroll: false })
+  }
+
+  // 관심 종료/복구 — 옛 /me/saved의 동작을 서재 안에서 그대로 한다.
+  const toggleBookmark = async (b: any, action: 'end' | 'resume') => {
+    if (bookmarkBusyId) return
+    setBookmarkBusyId(b.id)
+    setBookmarkError('')
+    try {
+      const res = await fetch('/api/corenull/bookmarks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: b.id, owner_key: b.owner_key || ownerKey, action }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.data) throw new Error('bookmark_toggle_failed')
+      const updated = { ...b, ended_at: data.data.ended_at }
+      setLibrary((prev: any) => {
+        if (!prev) return prev
+        const remove = (arr: any[]) => (arr || []).filter((x: any) => x.id !== b.id)
+        if (action === 'end') {
+          return {
+            ...prev,
+            saved_rooms: remove(prev.saved_rooms),
+            saved_posts: remove(prev.saved_posts),
+            ended_bookmarks: [updated, ...remove(prev.ended_bookmarks)],
+          }
+        }
+        const target = updated.room_id ? 'saved_rooms' : 'saved_posts'
+        return {
+          ...prev,
+          ended_bookmarks: remove(prev.ended_bookmarks),
+          [target]: [updated, ...(prev[target] || [])],
+        }
+      })
+    } catch {
+      setBookmarkError('관심을 바꾸지 못했어요. 잠시 뒤 다시 해주세요.')
+    } finally {
+      setBookmarkBusyId('')
+    }
   }
 
   const footprintGroups = useMemo(
@@ -183,6 +224,9 @@ function LibraryPageContent() {
 
         {activeTab === 'saved' && (
           <div>
+            {bookmarkError && (
+              <p style={styles.bookmarkError} role="alert">{bookmarkError}</p>
+            )}
             {(library?.saved_rooms || []).length > 0 && (
               <>
                 <div style={styles.subTitle}>관심 방</div>
@@ -197,9 +241,20 @@ function LibraryPageContent() {
                       <div style={styles.listInfo}>
                         <div style={styles.listTitle}>{b.corenull_rooms?.room_name || '방'}</div>
                         <div style={styles.listSub}>
-                          {new Date(b.created_at).toLocaleDateString('ko-KR')}
+                          {[
+                            b.corenull_rooms?.corenull_houses?.title,
+                            new Date(b.created_at).toLocaleDateString('ko-KR'),
+                          ].filter(Boolean).join(' · ')}
                         </div>
                       </div>
+                      <button
+                        type="button"
+                        style={styles.toggleBtn}
+                        disabled={bookmarkBusyId === b.id}
+                        onClick={(e) => { e.stopPropagation(); void toggleBookmark(b, 'end') }}
+                      >
+                        종료
+                      </button>
                       <span style={styles.listArrow}>›</span>
                     </div>
                   ))}
@@ -226,6 +281,57 @@ function LibraryPageContent() {
                           {new Date(b.created_at).toLocaleDateString('ko-KR')}
                         </div>
                       </div>
+                      <button
+                        type="button"
+                        style={styles.toggleBtn}
+                        disabled={bookmarkBusyId === b.id}
+                        onClick={(e) => { e.stopPropagation(); void toggleBookmark(b, 'end') }}
+                      >
+                        종료
+                      </button>
+                      <span style={styles.listArrow}>›</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {(library?.ended_bookmarks || []).length > 0 && (
+              <>
+                <div style={styles.subTitle}>관심종료</div>
+                <div style={styles.list}>
+                  {library.ended_bookmarks.map((b: any) => (
+                    <div
+                      key={b.id}
+                      style={{ ...styles.listItem, opacity: 0.6 }}
+                      onClick={() =>
+                        b.room_id
+                          ? router.push(`/rooms/${b.room_id}`)
+                          : router.push(`/posts/${b.message_id}`)
+                      }
+                    >
+                      <div style={styles.listIcon}>{b.room_id ? '🏠' : '🔖'}</div>
+                      <div style={styles.listInfo}>
+                        <div style={styles.listTitle}>
+                          {b.room_id
+                            ? b.corenull_rooms?.room_name || '방'
+                            : (b.messages?.content?.slice(0, 30) || '이야기') +
+                              ((b.messages?.content?.length || 0) > 30 ? '…' : '')}
+                        </div>
+                        <div style={styles.listSub}>
+                          {[
+                            b.corenull_rooms?.corenull_houses?.title,
+                            new Date(b.created_at).toLocaleDateString('ko-KR'),
+                          ].filter(Boolean).join(' · ')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        style={{ ...styles.toggleBtn, color: '#4A5240', borderColor: 'rgba(74,82,64,0.35)' }}
+                        disabled={bookmarkBusyId === b.id}
+                        onClick={(e) => { e.stopPropagation(); void toggleBookmark(b, 'resume') }}
+                      >
+                        복구
+                      </button>
                       <span style={styles.listArrow}>›</span>
                     </div>
                   ))}
@@ -233,7 +339,8 @@ function LibraryPageContent() {
               </>
             )}
             {(library?.saved_rooms || []).length === 0 &&
-              (library?.saved_posts || []).length === 0 && (
+              (library?.saved_posts || []).length === 0 &&
+              (library?.ended_bookmarks || []).length === 0 && (
                 <Empty
                   emoji="🔖"
                   title="아직 꽂아둔 관심이 없어요"
@@ -339,6 +446,16 @@ function Empty({
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  toggleBtn: {
+    fontSize: 11, color: '#C17F3C', background: 'none',
+    border: '1px solid rgba(193,127,60,0.3)', borderRadius: 10,
+    padding: '3px 8px', cursor: 'pointer', flexShrink: 0, font: 'inherit',
+  },
+  bookmarkError: {
+    fontSize: 12, color: '#8A4B2A', background: 'rgba(138,75,42,0.08)',
+    border: '1px solid rgba(138,75,42,0.2)', borderRadius: 10,
+    padding: '8px 12px', margin: '0 0 12px',
+  },
   loading: {
     display: 'flex',
     alignItems: 'center',
