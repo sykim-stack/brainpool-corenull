@@ -36,8 +36,12 @@ export default function MePage() {
       return
     }
     Promise.all([
-      fetch(`/api/corenull/library?owner_key=${key}`).then(r => r.json()),
-      fetch(`/api/corenull/houses?owner_key=${key}`).then(r => r.json()),
+      fetch(`/api/corenull/library?owner_key=${encodeURIComponent(key)}`)
+        .then(r => r.json())
+        .catch(() => ({ data: null })),
+      fetch(`/api/corenull/houses?owner_key=${encodeURIComponent(key)}`)
+        .then(r => r.json())
+        .catch(() => ({ data: [] })),
     ]).then(([lib, h]) => {
       setLibrary(lib.data)
       setMyHouses(h.data || [])
@@ -113,13 +117,13 @@ export default function MePage() {
 
       <div style={{ padding: '16px 16px 40px' }}>
         <div style={styles.menuSection}>
-          <div style={styles.menuItem} onClick={() => router.push('/me/library')}>
+          <div style={styles.menuItem} onClick={() => router.push('/me/library?tab=fruits')}>
             <div style={{ ...styles.menuIcon, background: 'rgba(74,124,63,0.12)' }}>📚</div>
             <span style={styles.menuLabel}>서재</span>
-            <span style={styles.menuBadge}>{library?.bookmarks?.length || 0}</span>
+            <span style={styles.menuBadge}>{(library?.saved_rooms?.length || 0) + (library?.saved_posts?.length || 0)}</span>
             <span style={styles.menuArrow}>›</span>
           </div>
-          <div style={styles.menuItem} onClick={() => router.push('/me/posts')}>
+          <div style={styles.menuItem} onClick={() => router.push('/me/library?tab=posts')}>
             <div style={{ ...styles.menuIcon, background: 'rgba(58,82,120,0.12)' }}>📝</div>
             <span style={styles.menuLabel}>내 글</span>
             <span style={styles.menuArrow}>›</span>

@@ -543,7 +543,7 @@ export default function YardClient({
         onInterestClick={handleInterestClick}
         enableInlineComment
         ownerKey={ownerKey}
-        onInterestGoLibrary={() => router.push('/me/library')}
+        onInterestGoLibrary={() => router.push('/me/library?tab=saved')}
       />
 
       {showShare && inviteUrl && (

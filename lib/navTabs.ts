@@ -25,7 +25,7 @@ export function getContextHouseId(pathname: string | null): string | null {
 export function getTabHref(tabId: NavTabId, pathname: string | null): string {
   const houseId = getContextHouseId(pathname)
 
-  if (tabId === 'library') return '/me/library'
+  if (tabId === 'library') return '/me/library?tab=fruits'
 
   if (houseId) {
     if (tabId === 'yard') return `/houses/${houseId}/yard`

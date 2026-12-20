@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getDeviceId } from '@/lib/deviceId'
+import { getOwnerKey } from '@/lib/ownerKey'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import FootprintRow, { FootprintData } from '@/components/blocks/FootprintRow'
@@ -13,13 +13,15 @@ export default function FootprintsPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const key = getDeviceId()
-    fetch(`/api/corenull/footprints?owner_key=${key}`)
+    const key = getOwnerKey()
+    if (!key) { setLoading(false); return }
+    fetch(`/api/corenull/footprints?owner_key=${encodeURIComponent(key)}`)
       .then(r => r.json())
       .then(d => {
         setFootprints(d.data || [])
         setLoading(false)
       })
+      .catch(() => setLoading(false))
   }, [])
 
   if (loading) return <div style={styles.loading}>👣</div>
