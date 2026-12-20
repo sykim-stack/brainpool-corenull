@@ -4,6 +4,8 @@
 // 자기 서버 프록시(/api/auth/handoffs/<target>)가 corehub_session 쿠키로
 // CoreHub에서 ticket을 발급받고, ticket을 URL hash에 실어 상대 앱
 // /auth/handoff로 이동한다. audience는 서버에서 대상별로 고정된다.
+// handoff는 로그인·매핑된 사용자 전용(B안)이라, 세션이 없으면 막다른
+// 인증 오류 대신 연결 방법을 안내한다. 발급 자격 자체는 서버가 판정한다.
 
 import { useEffect, useState } from 'react'
 import { getOwnerKey } from '@/lib/ownerKey'
@@ -25,11 +27,16 @@ const TARGETS: { target: Target; label: string; icon: string; baseUrl: string }[
   },
 ]
 
+const LOGINLESS_GUIDE =
+  '다른 앱 연결은 Google 계정을 연결한 뒤에 열려요. 연결 전에도 이 집에서는 로그인 없이 그대로 지낼 수 있어요.'
+
 export default function AppHandoffButtons() {
   const [busy, setBusy] = useState<Target | null>(null)
   const [error, setError] = useState('')
   // HajunAI는 일반 공개 전이라 서버 허용 목록에 있는 소유자에게만 보인다.
   const [hajunaiVisible, setHajunaiVisible] = useState(false)
+  // 공유 세션(corehub_session) 보유 여부. 없으면 발급이 막히므로 안내로 바꾼다.
+  const [handoffReady, setHandoffReady] = useState<boolean | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -40,10 +47,15 @@ export default function AppHandoffButtons() {
     })
       .then((res) => res.json().catch(() => null))
       .then((result) => {
-        if (!cancelled) setHajunaiVisible(result?.data?.hajunaiVisible === true)
+        if (cancelled) return
+        setHajunaiVisible(result?.data?.hajunaiVisible === true)
+        setHandoffReady(result?.data?.handoffReady === true)
       })
       .catch(() => {
-        if (!cancelled) setHajunaiVisible(false)
+        if (!cancelled) {
+          setHajunaiVisible(false)
+          setHandoffReady(false)
+        }
       })
     return () => {
       cancelled = true
@@ -54,6 +66,10 @@ export default function AppHandoffButtons() {
 
   const openApp = async (target: Target, baseUrl: string, label: string) => {
     if (busy) return
+    if (handoffReady === false) {
+      setError(LOGINLESS_GUIDE)
+      return
+    }
     setBusy(target)
     setError('')
     try {
@@ -69,7 +85,7 @@ export default function AppHandoffButtons() {
       if (!response.ok || typeof ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
         throw new Error(
           (result?._error === 'auth_required' || result?._error === 'invalid_bearer')
-            ? '공유 인증 세션이 없어요. 다른 앱에서 로그인한 뒤 CoreNull로 한 번 연결해 주세요.'
+            ? LOGINLESS_GUIDE
             : '인증 전달에 실패했어요. 잠시 후 다시 시도해 주세요.',
         )
       }
@@ -110,8 +126,13 @@ export default function AppHandoffButtons() {
           </button>
         ))}
       </div>
+      {handoffReady === false && !error && (
+        <div style={{ fontSize: 12, color: '#9A8470', textAlign: 'center', padding: '0 16px 12px', lineHeight: 1.5 }}>
+          {LOGINLESS_GUIDE}
+        </div>
+      )}
       {error && (
-        <div style={{ fontSize: 12, color: '#8A4B2A', textAlign: 'center', padding: '0 16px 12px' }}>
+        <div style={{ fontSize: 12, color: '#8A4B2A', textAlign: 'center', padding: '0 16px 12px', lineHeight: 1.5 }}>
           {error}
         </div>
       )}
