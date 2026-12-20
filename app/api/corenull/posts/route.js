@@ -59,10 +59,99 @@ const handleGet = async (req, traceId) => {
   const post_id = searchParams.get('post_id')
   const parent_id = searchParams.get('parent_id')
   const owner_key = searchParams.get('owner_key')
+  const scope = searchParams.get('scope')
 
   const { getSupabase } = await import('@/lib/supabase')
   const supabase = getSupabase()
   if (!supabase) return Response.json({ _error: 'supabase_init_failed', traceId }, { status: 500 })
+
+  // 광장 벽돌용: 공개(public) 방의 최근 게시물을 방 단위가 아니라 게시물 단위로.
+  // invite/비공개 방 글은 여기서 절대 나가지 않는다. 내 집·이웃 집 제외는
+  // exclude_house_ids로 서버에서 먼저 걸러 limit이 제외 뒤 기준으로 적용되게 한다.
+  if (scope === 'plaza') {
+    const rawLimit = parseInt(searchParams.get('limit') || '100', 10)
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 100
+    const excludeHouseIds = (searchParams.get('exclude_house_ids') || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter((v) => /^[0-9a-fA-F-]{36}$/.test(v))
+      .slice(0, 100)
+
+    let roomsQuery = supabase
+      .from('corenull_rooms')
+      .select('id, house_id, room_name, room_type, visibility, seed_mode, cover_image_url, corenull_houses(id, title)')
+      .eq('visibility', 'public')
+      .order('created_at', { ascending: false })
+      .limit(1000)
+    if (excludeHouseIds.length > 0) {
+      roomsQuery = roomsQuery.not('house_id', 'in', `(${excludeHouseIds.join(',')})`)
+    }
+    const { data: rooms, error: roomsError } = await roomsQuery
+    if (roomsError) return Response.json({ _error: roomsError.message, traceId }, { status: 500 })
+    if (!rooms || rooms.length === 0) return Response.json({ data: [], traceId })
+
+    const roomById = new Map(rooms.map((rm) => [rm.id, rm]))
+    const { data: posts, error: postsError } = await supabase
+      .from('messages')
+      .select('id, room_id, house_id, type, content, meta, created_at')
+      .in('room_id', rooms.map((rm) => rm.id))
+      .in('type', ['post', 'fruit'])
+      .not('meta', 'cs', '{"deleted":true}')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (postsError) return Response.json({ _error: postsError.message, traceId }, { status: 500 })
+    const postRows = posts || []
+    if (postRows.length === 0) return Response.json({ data: [], traceId })
+
+    // 댓글 수는 실제 댓글 행으로 센다 (meta.comment_count는 채워지지 않는다).
+    // 반환된 게시물이 있는 방으로 좁혀 한 번만 조회한다.
+    const postIds = new Set(postRows.map((p) => p.id))
+    const postRoomIds = [...new Set(postRows.map((p) => p.room_id))]
+    const { data: commentRows } = await supabase
+      .from('messages')
+      .select('relations')
+      .in('room_id', postRoomIds)
+      .eq('type', 'comment')
+      .not('meta', 'cs', '{"deleted":true}')
+      .order('created_at', { ascending: false })
+      .limit(1000)
+    const commentCountByPost = new Map()
+    for (const c of commentRows || []) {
+      const pid = c.relations?.parent_id
+      if (pid && postIds.has(pid)) {
+        commentCountByPost.set(pid, (commentCountByPost.get(pid) || 0) + 1)
+      }
+    }
+
+    const data = postRows.map((p) => {
+      const rm = roomById.get(p.room_id)
+      return {
+        id: p.id,
+        room_id: p.room_id,
+        house_id: p.house_id || rm?.house_id || null,
+        type: p.type,
+        content: p.content,
+        meta: p.meta || {},
+        created_at: p.created_at,
+        comment_count: commentCountByPost.get(p.id) || 0,
+        room: rm
+          ? {
+              id: rm.id,
+              house_id: rm.house_id,
+              room_name: rm.room_name,
+              room_type: rm.room_type,
+              visibility: rm.visibility,
+              seed_mode: rm.seed_mode,
+              cover_image_url: rm.cover_image_url,
+            }
+          : null,
+        house: rm?.corenull_houses
+          ? { id: rm.corenull_houses.id, title: rm.corenull_houses.title }
+          : null,
+      }
+    })
+    return Response.json({ data, traceId })
+  }
 
   if (post_id) {
     const { data, error } = await supabase.from('messages').select('*').eq('id', post_id).single()
