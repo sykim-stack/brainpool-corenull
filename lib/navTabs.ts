@@ -41,7 +41,7 @@ export function getTabHref(tabId: NavTabId, pathname: string | null): string {
 export function isTabActive(tabId: NavTabId, pathname: string | null): boolean {
   if (!pathname) return false
   if (tabId === 'library') {
-    return pathname.startsWith('/me/library') || pathname.startsWith('/me/saved')
+    return pathname.startsWith('/me/library')
   }
   if (tabId === 'yard') {
     return (
