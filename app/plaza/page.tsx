@@ -280,8 +280,10 @@ export default function PlazaPage() {
       !post.realImageUrls.some((url) => discoveredImageUrls.has(url)),
   )
   // 공개 글이 아예 없을 때만 예시 글로 벽돌을 채운다 (기존 동작).
-  // 글이 있었지만 전부 캐러셀과 겹쳐 남은 글이 없으면 섹션을 숨긴다.
-  const brickPosts: PostBlockData[] = publicPosts.length > 0 ? brickRealPosts : samplePosts
+  // 글이 전부 캐러셀 최신글과 겹치면 중복 제거로 벽돌이 비어 광장이
+  // 텅 빈 것처럼 보이므로, 그때는 겹치는 글이라도 벽돌에 보여준다.
+  const brickPosts: PostBlockData[] =
+    brickRealPosts.length > 0 ? brickRealPosts : publicPosts.length > 0 ? publicPosts : samplePosts
   const showBrick = brickPosts.length > 0
 
   return (
