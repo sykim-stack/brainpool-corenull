@@ -74,7 +74,8 @@ export default function PlazaPage() {
   const [applyLoadingHouseId, setApplyLoadingHouseId] = useState<string | null>(null)
   const [applyFeedback, setApplyFeedback] = useState<{ ok: boolean; message: string } | null>(null)
   const [pendingHouseIds, setPendingHouseIds] = useState<string[]>([])
-  const [publicRooms, setPublicRooms] = useState<any[]>([])
+  // 벽돌은 방 단위가 아니라 최근 공개 게시물 단위 (posts?scope=plaza)
+  const [plazaPosts, setPlazaPosts] = useState<any[]>([])
 
   const loadAll = useCallback(async (key: string) => {
     setLoading(true)
@@ -90,7 +91,10 @@ export default function PlazaPage() {
       const sample = createYardSampleView(key || 'plaza-visitor')
 
       if (!myHouse) {
-        setPublicRooms(plazaResult.data || [])
+        const postsResult = await fetch('/api/corenull/posts?scope=plaza&limit=100')
+          .then((r) => r.json())
+          .catch(() => ({ data: [] }))
+        setPlazaPosts(postsResult.data || [])
         setRecommended(sample.recommended)
         setLoading(false)
         return
@@ -111,14 +115,14 @@ export default function PlazaPage() {
       const acceptedHouseIds = new Set(
         nbRows.filter((n: any) => n.status === 'accepted' && n.house).map((n: any) => n.house.id),
       )
-      const visibleRooms = [...(plazaResult.data || [])]
-        .filter((rm: any) => rm.house_id && rm.house_id !== myHouse.id && !acceptedHouseIds.has(rm.house_id))
-        .sort((a: any, b: any) => {
-          const at = a.latest_message?.created_at ? new Date(a.latest_message.created_at).getTime() : 0
-          const bt = b.latest_message?.created_at ? new Date(b.latest_message.created_at).getTime() : 0
-          return bt - at
-        })
-      setPublicRooms(visibleRooms)
+      // 벽돌 게시물: 내 집·이미 이웃인 집은 서버에서 제외하고 최근순 100개까지.
+      // 캐러셀 방 로딩과 병렬로 받아 체감 지연을 늘리지 않는다.
+      const excludeIds = [myHouse.id, ...acceptedHouseIds].join(',')
+      const plazaPostsPromise = fetch(
+        `/api/corenull/posts?scope=plaza&limit=100&exclude_house_ids=${encodeURIComponent(excludeIds)}`,
+      )
+        .then((r) => r.json())
+        .catch(() => ({ data: [] }))
 
       // 불 켜진 집이 먼저 보이도록 최근 공개 활동 순으로 정렬한다.
       // 활동 신호는 이미 받아온 공개방 최신글 시각을 재사용한다.
@@ -164,6 +168,13 @@ export default function PlazaPage() {
       )
       const merged = [...rec, ...pendingChips]
       setRecommended(merged.length > 0 ? merged : sample.recommended)
+      const postsResult = await plazaPostsPromise
+      // 서버 제외가 실패했거나 옛 응답이어도 정책(내 집·이웃 제외)은 여기서 다시 지킨다.
+      setPlazaPosts(
+        (postsResult.data || []).filter(
+          (p: any) => p.house_id && p.house_id !== myHouse.id && !acceptedHouseIds.has(p.house_id),
+        ),
+      )
     } catch {
       setLoading(false)
     } finally {
@@ -181,7 +192,7 @@ export default function PlazaPage() {
     if (!house || !ownerKey || applyLoadingHouseId) return
     const targetTitle =
       recommended.find((c) => c.houseId === targetHouseId)?.title ||
-      publicRooms.find((rm: any) => rm.house_id === targetHouseId)?.corenull_houses?.title ||
+      plazaPosts.find((p: any) => p.house_id === targetHouseId)?.house?.title ||
       '이웃'
     setApplyLoadingHouseId(targetHouseId)
     setApplyFeedback(null)
@@ -216,37 +227,62 @@ export default function PlazaPage() {
   }
 
   const sample = createYardSampleView(ownerKey || 'plaza-visitor')
-  const publicPosts: PostBlockData[] = publicRooms.map((rm: any, index: number) => {
-    const thumbnail = rm.latest_message?.image_url
-      || rm.cover_image_url
-      || `/alley/corridor-${String((index % 5) + 1).padStart(2, '0')}.jpg`
-    return {
-    id: `plaza-room-${rm.id}`,
-    content: rm.latest_message?.text || `${rm.room_name || '공개방'}을 둘러보세요.`,
-    media: [{ type: 'image', url: thumbnail }],
-    created_at: rm.latest_message?.created_at || rm.created_at,
-    comment_count: 0,
-    room_id: rm.id,
-    house_id: rm.house_id,
-    view_meta: {
-      house_name: rm.corenull_houses?.title,
-      room_name: rm.room_name,
-      status: roomStatusLabel(rm),
+  // 벽돌 카드 = 최근 공개 게시물 하나하나. 한 방에 글이 여러 개면 각각 카드가 된다.
+  const publicPosts: (PostBlockData & { realImageUrls: string[] })[] = plazaPosts.map(
+    (p: any, index: number) => {
+      const media = Array.isArray(p.meta?.media) ? p.meta.media.filter((m: any) => m?.url) : []
+      const realImageUrls = media.filter((m: any) => m.type === 'image').map((m: any) => m.url)
+      const thumbnail =
+        realImageUrls[0] ||
+        p.room?.cover_image_url ||
+        `/alley/corridor-${String((index % 5) + 1).padStart(2, '0')}.jpg`
+      const text = (p.content || '').trim()
+      return {
+        id: p.id,
+        content:
+          text ||
+          (media.some((m: any) => m.type === 'video')
+            ? '영상을 남겼습니다'
+            : media.length > 0
+              ? '사진을 남겼습니다'
+              : `${p.room?.room_name || '공개방'}을 둘러보세요.`),
+        media: media.length > 0 ? media : [{ type: 'image' as const, url: thumbnail }],
+        created_at: p.created_at,
+        comment_count: p.comment_count ?? 0,
+        room_id: p.room_id,
+        house_id: p.house_id,
+        view_meta: {
+          house_name: p.house?.title,
+          room_name: p.room?.room_name,
+          status: p.room ? roomStatusLabel(p.room) : '공개',
+        },
+        realImageUrls,
+      }
     },
-  }
-  })
-  const samplePosts = sample.myPosts.map((post) => ({ ...post, room_id: undefined }))
-  const hasPublicImages = publicPosts.some((post) => (post.media?.length || 0) > 0)
-  // 공개 글에 사진이 없으면 텍스트 공개 글은 유지하고 마당의 이미지 샘플을 함께 보여준다.
-  const displayPosts = hasPublicImages ? publicPosts : [...samplePosts, ...publicPosts]
-  const displayNeighbors = recommended.length > 0 ? recommended : sample.recommended
-  // 캐러셀에서 이미 발견한 방의 최신글은 아래 벽돌에서 빼서 같은 사진이 두 번 나오지 않게 한다.
-  // 벽돌은 "광장에 모인 글"로 역할을 분리한다 (거실과 같은 방식).
-  const discoveredRoomIds = new Set(
-    displayNeighbors.flatMap((n) => (n.rooms || []).filter((r) => r.latestPost).map((r) => r.roomId)),
   )
-  const brickPosts = displayPosts.filter((post) => !post.room_id || !discoveredRoomIds.has(post.room_id))
-  const showBrick = brickPosts.length > 0 || displayPosts.length === 0
+  const samplePosts = sample.myPosts.map((post) => ({ ...post, room_id: undefined }))
+  const displayNeighbors = recommended.length > 0 ? recommended : sample.recommended
+  // 중복 제거는 캐러셀에 실제로 표시된 방(집당 처음 2개)의 최신글까지만.
+  // 불러만 오고 보여준 적 없는 나머지 방 글은 벽돌에 남긴다.
+  // 같은 게시물뿐 아니라 같은 사진을 쓴 다른 글도 벽돌에서 뺀다.
+  const discoveredPosts = displayNeighbors.flatMap((n) =>
+    (n.rooms || []).slice(0, 2).map((r) => r.latestPost).filter(Boolean),
+  ) as PostBlockData[]
+  const discoveredPostIds = new Set(discoveredPosts.map((post) => post.id))
+  const discoveredImageUrls = new Set(
+    discoveredPosts.flatMap((post) =>
+      (post.media || []).filter((m) => m.type === 'image').map((m) => m.url),
+    ),
+  )
+  const brickRealPosts = publicPosts.filter(
+    (post) =>
+      !discoveredPostIds.has(post.id) &&
+      !post.realImageUrls.some((url) => discoveredImageUrls.has(url)),
+  )
+  // 공개 글이 아예 없을 때만 예시 글로 벽돌을 채운다 (기존 동작).
+  // 글이 있었지만 전부 캐러셀과 겹쳐 남은 글이 없으면 섹션을 숨긴다.
+  const brickPosts: PostBlockData[] = publicPosts.length > 0 ? brickRealPosts : samplePosts
+  const showBrick = brickPosts.length > 0
 
   return (
     <div>
