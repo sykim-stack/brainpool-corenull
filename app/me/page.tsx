@@ -11,6 +11,8 @@ import HeroBlock from '@/components/blocks/HeroBlock'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 import OwnerGate from '@/components/corenull/OwnerGate'
 import AppHandoffButtons from '@/components/corenull/AppHandoffButtons'
+import { mapOpportunities } from '@/lib/discoveries'
+import type { DiscoveryItem } from '@/components/blocks/DiscoveryBlock'
 import { useGoogleLogin } from '@/hooks/useGoogleLogin'
 import { useInAppBrowser, InAppBrowserNotice } from '@/components/corenull/InAppBrowserGate'
 
@@ -32,6 +34,8 @@ export default function MePage() {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [myHouses, setMyHouses] = useState<any[]>([])
   const [pendingReceived, setPendingReceived] = useState<number | null>(null)
+  const [discoveryItems, setDiscoveryItems] = useState<DiscoveryItem[]>([])
+  const [discoveryState, setDiscoveryState] = useState<LoadState>('loading')
   const [acceptedNeighbors, setAcceptedNeighbors] = useState(0)
   const [syncCode, setSyncCode] = useState('')
   const [inputCode, setInputCode] = useState('')
@@ -44,6 +48,7 @@ export default function MePage() {
 
   const load = useCallback(async (key: string) => {
     setLoadState('loading')
+    setDiscoveryState('loading')
     try {
       const [libRes, houseRes] = await Promise.all([
         fetch(`/api/corenull/library?owner_key=${encodeURIComponent(key)}`),
@@ -63,18 +68,30 @@ export default function MePage() {
       if (!activeHouse) {
         setPendingReceived(0)
         setAcceptedNeighbors(0)
-        return
+      } else {
+        try {
+          const nbRes = await fetch(`/api/corenull/houses?action=neighbors&house_id=${activeHouse.id}`)
+          const nb = await nbRes.json().catch(() => null)
+          if (!nbRes.ok || !Array.isArray(nb?.data)) throw new Error('neighbors_load_failed')
+          setPendingReceived(
+            nb.data.filter((n: any) => n.status === 'pending' && n.direction === 'incoming').length
+          )
+          setAcceptedNeighbors(nb.data.filter((n: any) => n.status === 'accepted').length)
+        } catch {
+          setPendingReceived(null)
+        }
       }
+
+      // 오늘의 발견 — 조회만 하고 소비하지 않는다. 현관을 봐도 카드는 남는다.
       try {
-        const nbRes = await fetch(`/api/corenull/houses?action=neighbors&house_id=${activeHouse.id}`)
-        const nb = await nbRes.json().catch(() => null)
-        if (!nbRes.ok || !Array.isArray(nb?.data)) throw new Error('neighbors_load_failed')
-        setPendingReceived(
-          nb.data.filter((n: any) => n.status === 'pending' && n.direction === 'incoming').length
-        )
-        setAcceptedNeighbors(nb.data.filter((n: any) => n.status === 'accepted').length)
+        const oppRes = await fetch('/api/corenull/opportunities')
+        const opp = await oppRes.json().catch(() => null)
+        if (!oppRes.ok || !Array.isArray(opp?.data)) throw new Error('opportunities_load_failed')
+        setDiscoveryItems(mapOpportunities(opp.data))
+        setDiscoveryState('ready')
       } catch {
-        setPendingReceived(null)
+        setDiscoveryItems([])
+        setDiscoveryState('error')
       }
     } catch {
       setLoadState('error')
@@ -185,6 +202,52 @@ export default function MePage() {
     },
   ]
 
+  // 생활 신호 — 실제 데이터만, 현관에 남겨진 메모처럼 조용히.
+  const seedRooms = (activeHouse?.corenull_rooms || []).filter((r: any) => r.seed_mode)
+  const dueSeedRooms = seedRooms.filter(
+    (r: any) => r.bloom_date && new Date(r.bloom_date).getTime() <= Date.now()
+  )
+  const growingSeedCount = seedRooms.length - dueSeedRooms.length
+  const signals: { icon: string; text: string; onClick: () => void }[] = []
+  if (pendingReceived && pendingReceived > 0) {
+    signals.push({
+      icon: '🤝',
+      text: `받은 이웃 신청 ${pendingReceived}건이 기다려요`,
+      onClick: () => router.push('/me/neighbors'),
+    })
+  }
+  for (const d of discoveryItems) {
+    signals.push({
+      icon: '📌',
+      text: d.label,
+      onClick: () =>
+        d.roomId
+          ? router.push(`/rooms/${d.roomId}`)
+          : d.houseId
+            ? router.push(`/houses/${d.houseId}/living`)
+            : router.push('/yard'),
+    })
+  }
+  if (dueSeedRooms.length > 0) {
+    signals.push({
+      icon: '🍎',
+      text: `수확 때가 된 씨앗방 ${dueSeedRooms.length}곳이 있어요`,
+      onClick: () =>
+        dueSeedRooms.length === 1
+          ? router.push(`/rooms/${dueSeedRooms[0].id}`)
+          : router.push('/living'),
+    })
+  }
+  if (growingSeedCount > 0) {
+    signals.push({
+      icon: '🌱',
+      text: `씨앗방 ${growingSeedCount}곳이 자라고 있어요`,
+      onClick: () => router.push('/living'),
+    })
+  }
+  const signalsPartialError =
+    loadState === 'ready' && (pendingReceived === null || discoveryState === 'error')
+
   return (
     <div>
       <TopBar logo={<CoreNullLogo size="sm" />} title="현관" />
@@ -264,6 +327,41 @@ export default function MePage() {
             </button>
           ))}
         </div>
+
+        {/* 생활 신호 — 소식이 없으면 조용한 현관 그대로 */}
+        {loadState !== 'error' && (
+          <div className="cn-library-section" style={{ ...styles.signals, animationDelay: '120ms' }}>
+            <div style={styles.signalsTitle}>📌 현관에 남겨진 소식</div>
+            {signals.length > 0 ? (
+              signals.map((signal, i) => (
+                <button
+                  key={`${signal.text}-${i}`}
+                  type="button"
+                  style={styles.signalNote}
+                  onClick={signal.onClick}
+                >
+                  <span aria-hidden>{signal.icon}</span>
+                  <span style={styles.signalText}>{signal.text}</span>
+                  <span aria-hidden style={styles.signalArrow}>›</span>
+                </button>
+              ))
+            ) : loadState === 'loading' || discoveryState === 'loading' ? (
+              <p style={styles.signalCalm}>소식을 확인하고 있어요…</p>
+            ) : signalsPartialError ? (
+              <p style={styles.signalCalm}>
+                일부 소식을 불러오지 못했어요.{' '}
+                <button type="button" style={styles.signalRetry} onClick={() => void load(ownerKey)}>
+                  다시 불러오기
+                </button>
+              </p>
+            ) : (
+              <p style={styles.signalCalm}>오늘은 현관이 조용해요.</p>
+            )}
+            {signals.length > 0 && signalsPartialError && (
+              <p style={styles.signalCalm}>일부 소식은 불러오지 못했어요.</p>
+            )}
+          </div>
+        )}
 
         {loadState === 'ready' && activeHouse && acceptedNeighbors === 0 && (
           <div className="cn-library-section" style={{ ...styles.emptyScene, animationDelay: '140ms' }}>
@@ -396,6 +494,26 @@ const styles: Record<string, React.CSSProperties> = {
   doorCount: {
     marginTop: 4, fontSize: 11, fontWeight: 600, color: '#8A5A22',
     background: 'rgba(193,127,60,0.12)', borderRadius: 999, padding: '2px 8px',
+  },
+  signals: {
+    background: '#FEFCF8', borderRadius: 16,
+    border: '1px solid rgba(92,61,46,0.12)',
+    padding: '14px 16px 10px', marginBottom: 12,
+  },
+  signalsTitle: { fontSize: 13, fontWeight: 600, color: '#5C4A35', marginBottom: 8 },
+  signalNote: {
+    display: 'flex', alignItems: 'center', gap: 10, width: '100%',
+    padding: '10px 12px', marginBottom: 6, borderRadius: 12, textAlign: 'left',
+    background: 'linear-gradient(180deg, #FBF4E6 0%, #F7EFE0 100%)',
+    border: '1px solid rgba(92,61,46,0.1)', cursor: 'pointer', font: 'inherit',
+    boxSizing: 'border-box',
+  },
+  signalText: { flex: 1, fontSize: 13, color: '#2C1810', lineHeight: 1.5, minWidth: 0 },
+  signalArrow: { color: '#9A8470', flexShrink: 0 },
+  signalCalm: { fontSize: 12, color: '#9A8470', margin: '2px 0 6px', lineHeight: 1.5 },
+  signalRetry: {
+    font: 'inherit', fontSize: 12, color: '#8A5A22', background: 'none',
+    border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline',
   },
   emptyScene: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
