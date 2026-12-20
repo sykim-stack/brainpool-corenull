@@ -231,7 +231,7 @@ export default function MePage() {
   if (dueSeedRooms.length > 0) {
     signals.push({
       icon: '🍎',
-      text: `수확 때가 된 씨앗방 ${dueSeedRooms.length}곳이 있어요`,
+      text: `🍎 열린 열매 ${dueSeedRooms.length}곳이 자리 정하기를 기다려요`,
       onClick: () =>
         dueSeedRooms.length === 1
           ? router.push(`/rooms/${dueSeedRooms[0].id}`)

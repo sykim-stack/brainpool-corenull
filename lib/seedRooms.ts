@@ -6,7 +6,7 @@ import type { SeedRoomInfo } from '@/components/blocks/SeedGrowthBlock'
  */
 export function mapSeedRooms(rooms: any[]): SeedRoomInfo[] {
   return (rooms || [])
-    .filter((rm: any) => rm.seed_mode || rm.room_type === 'seed')
+    .filter((rm: any) => rm.seed_mode)
     .map((rm: any) => ({
       id: rm.id,
       roomName: rm.room_name,

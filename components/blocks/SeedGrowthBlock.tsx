@@ -14,7 +14,7 @@ export interface SeedRoomInfo {
   createdAt?: string | null
 }
 
-export type SeedStage = 'seed' | 'sprout' | 'flower'
+export type SeedStage = 'seed' | 'sprout' | 'flower' | 'fruit'
 
 export function seedGrowth(room: SeedRoomInfo, now = Date.now()): {
   stage: SeedStage
@@ -27,6 +27,8 @@ export function seedGrowth(room: SeedRoomInfo, now = Date.now()): {
     return { stage: 'seed', progress: null, daysLeft: null }
   }
   const daysLeft = Math.ceil((bloom - now) / 86400000)
+  // 기간 도달 = 열매가 열린 상태. 자리 선택 전까지 자라는 씨앗이 아니다.
+  if (daysLeft < 0) return { stage: 'fruit', progress: 1, daysLeft }
   if (!Number.isFinite(created) || bloom <= created) {
     return { stage: daysLeft <= 0 ? 'flower' : 'sprout', progress: null, daysLeft }
   }
@@ -39,6 +41,7 @@ const STAGE_LABEL: Record<SeedStage, string> = {
   seed: '씨앗',
   sprout: '새싹',
   flower: '꽃',
+  fruit: '열린 열매',
 }
 
 function SeedIllustration({ stage }: { stage: SeedStage }) {
@@ -65,6 +68,13 @@ function SeedIllustration({ stage }: { stage: SeedStage }) {
           <path d="M32 48 C32 40 32 34 32 28" stroke="#4A7C3F" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           <path d="M32 38 C26 38 22 34 21 29 C27 29 31 32 32 38 Z" fill="#7A8C6E" />
           <path d="M32 34 C38 34 42 30 43 25 C37 25 33 28 32 34 Z" fill="#4A7C3F" />
+        </g>
+      )}
+      {stage === 'fruit' && (
+        <g>
+          <circle cx="32" cy="26" r="10" fill="#D64545" />
+          <path d="M32 17 q1 -5 5 -7" stroke="#5C4A35" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M37 11 C42 9 46 11 47 15 C42 17 38 15 37 11 Z" fill="#4A7C3F" />
         </g>
       )}
       {stage === 'flower' && (
@@ -95,9 +105,10 @@ export default function SeedGrowthBlock({
   onRoomClick?: (roomId: string) => void
 }) {
   if (!seedRooms.length) return null
+  const hasFruit = seedRooms.some((r) => seedGrowth(r).stage === 'fruit')
   return (
     <section style={styles.section} aria-label="씨앗 방 성장">
-      <div style={styles.title}>🌱 자라는 씨앗</div>
+      <div style={styles.title}>{hasFruit ? '🍎 열린 열매 · 🌱 자라는 씨앗' : '🌱 자라는 씨앗'}</div>
       <div style={styles.list}>
         {seedRooms.map((room) => {
           const { stage, progress, daysLeft } = seedGrowth(room)
@@ -106,7 +117,9 @@ export default function SeedGrowthBlock({
               ? '개화일을 기다리는 중이에요'
               : daysLeft > 0
                 ? `꽃 피기까지 ${daysLeft}일`
-                : '꽃이 피는 날이에요'
+                : stage === 'fruit'
+                  ? '자리 정하기를 기다려요'
+                  : '꽃이 피는 날이에요'
           return (
             <button
               key={room.id}

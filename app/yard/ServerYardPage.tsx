@@ -166,6 +166,7 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
     const myPostsRaw = myPostsRes.data || []
     const postsByRoom: Record<string, any> = {}
     for (const p of myPostsRaw) {
+      if ((p.meta as any)?.place === 'study' || (p.meta as any)?.archived) continue
       if (p.room_id && !postsByRoom[p.room_id]) postsByRoom[p.room_id] = p
     }
 

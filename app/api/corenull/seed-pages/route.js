@@ -36,23 +36,7 @@ const handleGet = async (req, traceId) => {
     if (error) return Response.json({ _error: error.message, traceId }, { status: 500 })
     if (!page) return Response.json({ _error: 'not_found', traceId }, { status: 404 })
 
-    if (page.status === 'open' && page.end_date) {
-      const { isSeedEndPassed, finalizeSeedIfDue } = await import('@/lib/seedPeriod')
-      if (isSeedEndPassed(page.end_date)) {
-        const { data: room } = await supabase
-          .from('corenull_rooms')
-          .select('*')
-          .eq('id', page.room_id)
-          .maybeSingle()
-        if (room) await finalizeSeedIfDue(supabase, room)
-        const { data: refreshed } = await supabase
-          .from('corenull_seed_pages')
-          .select('*')
-          .eq('id', page.id)
-          .maybeSingle()
-        if (refreshed) Object.assign(page, refreshed)
-      }
-    }
+    // 기간이 지나도 여기서 자동으로 닫지 않는다. 열린 열매의 자리는 주인이 정한다.
 
     const { listSeedPosts, tagPostsFromStart } = await import('@/lib/seedPeriod')
     let posts = await listSeedPosts(supabase, page.room_id, page.run_id, {
@@ -198,8 +182,32 @@ const handlePost = async (req, traceId) => {
 
 const handlePatch = async (req, traceId) => {
   const body = JSON.parse(await req.text())
-  const { slug, id, memo, title, owner_key } = body
+  const { slug, id, memo, title, owner_key, action, room_id, place } = body
   if (!owner_key) return Response.json({ _error: 'owner_key_required', traceId }, { status: 400 })
+
+  // 열린 열매 자리 선택: { action:'place', room_id, place:'yard'|'study', owner_key }
+  if (action === 'place') {
+    if (!room_id || !['yard', 'study'].includes(place)) {
+      return Response.json({ _error: 'room_id_place_required', traceId }, { status: 400 })
+    }
+    const { getSupabase } = await import('@/lib/supabase')
+    const supabase = getSupabase()
+    if (!supabase) return Response.json({ _error: 'supabase_init_failed', traceId }, { status: 500 })
+    const { data: room } = await supabase
+      .from('corenull_rooms').select('*').eq('id', room_id).maybeSingle()
+    if (!room) return Response.json({ _error: 'room_not_found', traceId }, { status: 404 })
+    const { data: house } = await supabase
+      .from('corenull_houses').select('owner_key').eq('id', room.house_id).maybeSingle()
+    if (!house || house.owner_key !== owner_key) {
+      return Response.json({ _error: 'not_house_owner', traceId }, { status: 403 })
+    }
+    const { placeSeedFruit } = await import('@/lib/seedPeriod')
+    const result = await placeSeedFruit(supabase, { room, ownerKey: owner_key, place })
+    if (result.error) {
+      return Response.json({ _error: result.error.message || 'place_failed', traceId }, { status: 400 })
+    }
+    return Response.json({ data: { fruit: result.fruit, room: result.room, place }, traceId })
+  }
   if (!slug && !id) return Response.json({ _error: 'slug_or_id_required', traceId }, { status: 400 })
 
   const { getSupabase } = await import('@/lib/supabase')
