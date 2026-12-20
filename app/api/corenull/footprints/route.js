@@ -30,11 +30,21 @@ const handleGet = async (req, traceId) => {
   const supabase = getSupabase()
   if (!supabase) return Response.json({ _error: 'supabase_init_failed', traceId }, { status: 500 })
 
+  let mappedOwnerKeys = []
+  try {
+    const { getServerUser, resolveOwnerKeysFromUser } = await import('@/lib/supabaseServer')
+    const user = await getServerUser()
+    if (user) mappedOwnerKeys = await resolveOwnerKeysFromUser(user)
+  } catch (error) {
+    console.error('[footprints] owner mapping lookup failed:', error?.message || error)
+  }
+  const ownerKeys = [...new Set([owner_key, ...mappedOwnerKeys].filter(Boolean))]
+
   // 발자취 + 방 이름 + 집 이름까지 join
   const { data, error } = await supabase
     .from('corenull_footprints')
     .select('*, corenull_rooms(id, room_name, house_id, corenull_houses(id, title))')
-    .eq('owner_key', owner_key)
+    .in('owner_key', ownerKeys)
     .order('visited_at', { ascending: false })
 
   if (error) return Response.json({ _error: error.message, traceId }, { status: 500 })

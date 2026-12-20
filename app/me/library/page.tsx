@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { getOwnerKey } from '@/lib/ownerKey'
 import OwnerGate from '@/components/corenull/OwnerGate'
 import TopBar from '@/components/blocks/TopBar'
@@ -14,26 +14,58 @@ import { PostBlockData } from '@/components/blocks/PostBlock'
 
 type Tab = 'footprints' | 'saved' | 'posts' | 'fruits'
 
-export default function LibraryPage() {
+const TAB_IDS: Tab[] = ['footprints', 'saved', 'posts', 'fruits']
+
+function LibraryPageContent() {
+  const searchParams = useSearchParams()
+  const requestedTab = searchParams.get('tab') as Tab | null
   const [library, setLibrary] = useState<any>(null)
-  const [activeTab, setActiveTab] = useState<Tab>('footprints')
+  const [activeTab, setActiveTab] = useState<Tab>(
+    requestedTab && TAB_IDS.includes(requestedTab) ? requestedTab : 'footprints'
+  )
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [ownerKey, setOwnerKey] = useState('')
   const [ownerReady, setOwnerReady] = useState(false)
   const router = useRouter()
+
+  const loadLibrary = useCallback(async (key: string) => {
+    setLoading(true)
+    setLoadError('')
+    try {
+      const response = await fetch(`/api/corenull/library?owner_key=${encodeURIComponent(key)}`)
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || !payload?.data) {
+        throw new Error(payload?._error || 'library_load_failed')
+      }
+      setLibrary(payload.data)
+    } catch {
+      setLibrary(null)
+      setLoadError('서재를 불러오지 못했어요. 잠시 뒤 다시 열어주세요.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     const key = getOwnerKey()
     setOwnerKey(key)
     setOwnerReady(true)
-    if (!key) return
-    fetch(`/api/corenull/library?owner_key=${key}`)
-      .then((r) => r.json())
-      .then((d) => {
-        setLibrary(d.data)
-        setLoading(false)
-      })
-  }, [])
+    if (!key) {
+      setLoading(false)
+      return
+    }
+    void loadLibrary(key)
+  }, [loadLibrary])
+
+  useEffect(() => {
+    if (requestedTab && TAB_IDS.includes(requestedTab)) setActiveTab(requestedTab)
+  }, [requestedTab])
+
+  const selectTab = (tab: Tab) => {
+    setActiveTab(tab)
+    router.replace(`/me/library?tab=${tab}`, { scroll: false })
+  }
 
   const footprintGroups = useMemo(
     () => groupFootprintsByHouse(library?.footprints || []),
@@ -45,6 +77,21 @@ export default function LibraryPage() {
 
   if (loading) return <div style={styles.loading}>📚</div>
 
+  if (loadError) {
+    return (
+      <div>
+        <TopBar logo={<CoreNullLogo size="sm" />} title="서재" />
+        <div style={styles.errorBox} role="alert">
+          <div style={styles.errorEmoji}>📚</div>
+          <p style={styles.errorText}>{loadError}</p>
+          <button type="button" style={styles.retryButton} onClick={() => void loadLibrary(ownerKey)}>
+            다시 불러오기
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   const tabs = [
     { id: 'footprints', label: '👣 발자취', count: footprintGroups.length },
     {
@@ -53,7 +100,7 @@ export default function LibraryPage() {
       count: (library?.saved_rooms?.length || 0) + (library?.saved_posts?.length || 0),
     },
     { id: 'posts', label: '📝 내 글', count: library?.my_posts?.length || 0 },
-    { id: 'fruits', label: '🍎 서재', count: library?.harvested_fruits?.length || 0 },
+    { id: 'fruits', label: '🍎 열매', count: library?.harvested_fruits?.length || 0 },
   ]
 
   const toPostBlockData = (m: any): PostBlockData => ({
@@ -72,7 +119,7 @@ export default function LibraryPage() {
           <button
             key={tab.id}
             style={{ ...styles.tab, ...(activeTab === tab.id ? styles.tabActive : {}) }}
-            onClick={() => setActiveTab(tab.id as Tab)}
+            onClick={() => selectTab(tab.id as Tab)}
           >
             {tab.label}
             {tab.count > 0 && <span style={styles.tabCount}>{tab.count}</span>}
@@ -202,6 +249,14 @@ export default function LibraryPage() {
   )
 }
 
+export default function LibraryPage() {
+  return (
+    <Suspense fallback={<div style={styles.loading}>📚</div>}>
+      <LibraryPageContent />
+    </Suspense>
+  )
+}
+
 function Empty({ emoji, text }: { emoji: string; text: string }) {
   return (
     <div style={{ textAlign: 'center', padding: '48px 24px' }}>
@@ -256,6 +311,26 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'rgba(193,127,60,0.12)',
     padding: '1px 5px',
     borderRadius: 10,
+  },
+  errorBox: {
+    margin: '48px 16px',
+    padding: '32px 24px',
+    textAlign: 'center',
+    background: '#FEFCF8',
+    border: '1px solid rgba(92,61,46,0.12)',
+    borderRadius: 16,
+  },
+  errorEmoji: { fontSize: 40, marginBottom: 12 },
+  errorText: { fontSize: 14, color: '#6B5546', lineHeight: 1.6, margin: '0 0 16px' },
+  retryButton: {
+    border: 'none',
+    borderRadius: 999,
+    padding: '9px 16px',
+    background: '#4A5240',
+    color: '#FEFCF8',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
   },
   body: { padding: '16px' },
   subTitle: {

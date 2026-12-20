@@ -577,7 +577,7 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
           seedRooms={mapSeedRooms(rooms)}
           onSeedRoomClick={(roomId) => router.push(`/rooms/${roomId}`)}
           onWriteClick={() => router.push('/write')}
-          onInterestGoLibrary={() => router.push('/me/library')}
+          onInterestGoLibrary={() => router.push('/me/library?tab=saved')}
         />
       </div>
       {needsHouseCreate && ownerKey && (

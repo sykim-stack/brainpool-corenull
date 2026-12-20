@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 const TABS = [
   { id: 'home', href: '/',           emoji: '🏠', label: '홈' },
   { id: 'yard', href: '/yard',       emoji: '🌳', label: '마당' },
-  { id: 'lib',  href: '/me/library', emoji: '📚', label: '서재' },
+  { id: 'lib',  href: '/me/library?tab=fruits', emoji: '📚', label: '서재' },
 ]
 
 export default function TabBar() {

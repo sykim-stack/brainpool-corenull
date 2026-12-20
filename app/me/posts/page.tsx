@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { getDeviceId } from '@/lib/deviceId'
+import { getOwnerKey } from '@/lib/ownerKey'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 
@@ -24,13 +24,15 @@ export default function MyPostsPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const key = getDeviceId()
-    fetch(`/api/corenull/library?owner_key=${key}`)
+    const key = getOwnerKey()
+    if (!key) { setLoading(false); return }
+    fetch(`/api/corenull/library?owner_key=${encodeURIComponent(key)}`)
       .then(r => r.json())
       .then(d => {
         setPosts(d.data?.my_posts || [])
         setLoading(false)
       })
+      .catch(() => setLoading(false))
   }, [])
 
   if (loading) {

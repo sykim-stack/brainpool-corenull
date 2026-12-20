@@ -281,7 +281,7 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
         getInterestState={getInterestState}
         interestLoadingId={interestLoadingId}
         onInterestClick={handleInterestClick}
-        onInterestGoLibrary={() => router.push('/me/library')}
+        onInterestGoLibrary={() => router.push('/me/library?tab=saved')}
         enableInlineComment
         ownerKey={ownerKey}
       />
