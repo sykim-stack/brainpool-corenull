@@ -88,6 +88,16 @@ const handleGet = async (req, traceId) => {
   const saved_rooms = activeBookmarks.filter((b) => !!b.room_id)
   const saved_posts = activeBookmarks.filter((b) => b.message_id && !b.room_id)
 
+  // 관심종료 — 서재 관심 탭에서 복구할 수 있게 함께 내려준다.
+  const seenEnded = new Set()
+  const ended_bookmarks = (bookmarksRes.data || []).filter((b) => {
+    if (!b.ended_at) return false
+    const identity = b.room_id ? `room:${b.room_id}` : b.message_id ? `message:${b.message_id}` : `id:${b.id}`
+    if (seenEnded.has(identity)) return false
+    seenEnded.add(identity)
+    return true
+  })
+
   const seenRoom = new Set()
   const dedupedFootprints = (footprintsRes.data || []).filter((fp) => {
     if (seenRoom.has(fp.room_id)) return false
@@ -109,6 +119,7 @@ const handleGet = async (req, traceId) => {
       footprints: dedupedFootprints,
       saved_rooms,
       saved_posts,
+      ended_bookmarks,
       my_posts: dedupeById(myPostsRes.data),
       harvested_fruits: dedupeById(harvestedFruitsRes.data),
     },
