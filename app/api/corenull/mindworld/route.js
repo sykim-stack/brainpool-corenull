@@ -1,4 +1,7 @@
-// CoreNull - MindWorld API (1단계: 주인만 보는 읽기 전용 방)
+// CoreNull - MindWorld API (2단계: 수정 반응)
+// 반응은 messages에 type='mindworld_reaction' 행으로 남긴다. 글 목록은
+// post/fruit/comment만 읽으므로 마당·방 포스팅에 섞이지 않고, 원본도 지워지지 않는다.
+// 카드 정체성은 card_key(재료+대상)로 고정해 같은 발견이 다시 떠도 반응이 이어진다.
 // 카드 재료는 실제 기록만 쓴다. 새 분석 엔진을 만들지 않는다.
 //  1) CoreHub 발견(Opportunity) — 기존 프록시 경로 재사용, 소비하지 않는다
 //  2) 서재 열매 — 씨앗이 열매가 된 기록
@@ -61,7 +64,7 @@ export async function GET(req) {
   }
   const ownerKeys = [...new Set([owner_key, ...mappedOwnerKeys].filter(Boolean))]
 
-  const [fruitsRes, postsRes] = await Promise.all([
+  const [fruitsRes, postsRes, reactionsRes] = await Promise.all([
     supabase
       .from('messages')
       .select('id, room_id, content, meta, created_at, harvested_at')
@@ -77,12 +80,29 @@ export async function GET(req) {
       .eq('type', 'post')
       .order('created_at', { ascending: false })
       .limit(200),
+    supabase
+      .from('messages')
+      .select('id, content, meta, created_at')
+      .in('owner_key', ownerKeys)
+      .eq('type', 'mindworld_reaction')
+      .order('created_at', { ascending: false })
+      .limit(200),
   ])
   if (fruitsRes.error) return Response.json({ _error: fruitsRes.error.message }, { status: 500 })
   if (postsRes.error) return Response.json({ _error: postsRes.error.message }, { status: 500 })
 
   const fruits = [...new Map((fruitsRes.data || []).map((f) => [f.id, f])).values()]
   const posts = [...new Map((postsRes.data || []).map((p) => [p.id, p])).values()]
+
+  // 카드별 최신 반응만 현재 상태로 쓴다. 지난 반응 행은 기록으로 남는다.
+  const reactionByCard = new Map()
+  const hiddenTopics = new Set()
+  for (const row of reactionsRes.data || []) {
+    const mw = row.meta?.mindworld
+    if (!mw?.card_key || reactionByCard.has(mw.card_key)) continue
+    reactionByCard.set(mw.card_key, { ...mw, corrected_sentence: mw.corrected_sentence || row.content || '', at: row.created_at })
+    if (mw.reaction === 'hide' && mw.topic_key) hiddenTopics.add(mw.topic_key)
+  }
 
   const roomIds = [...new Set([...fruits, ...posts].map((r) => r.room_id).filter(Boolean))]
   let roomNameById = new Map()
@@ -107,6 +127,9 @@ export async function GET(req) {
       const houseId = opp.payload?.house_id || null
       cards.push({
         id: `opp:${opp.id}`,
+        card_key: `opp:${opp.opportunity_type}:${roomId || houseId || 'none'}`,
+        topic_key: roomId ? `room:${roomId}` : `opp:${opp.opportunity_type}`,
+        room_id: roomId,
         kind: base.kind,
         sentence: base.sentence,
         state: base.state,
@@ -134,6 +157,9 @@ export async function GET(req) {
     const seedCount = Number(latestFruit.meta?.seed_post_count) || 0
     cards.push({
       id: `fruit:${latestFruit.id}`,
+      card_key: `fruit:${latestFruit.id}`,
+      topic_key: latestFruit.room_id ? `room:${latestFruit.room_id}` : `fruit:${latestFruit.id}`,
+      room_id: latestFruit.room_id || null,
       kind: '생활카드',
       sentence: `${roomName}에서 자란 기록이 열매가 되어 서재에 머물고 있어요.`,
       state: '열매',
@@ -179,6 +205,9 @@ export async function GET(req) {
     const newest = candidate.roomPosts[0]
     cards.push({
       id: `repeat:${candidate.roomId}`,
+      card_key: `repeat:${candidate.roomId}`,
+      topic_key: `room:${candidate.roomId}`,
+      room_id: candidate.roomId,
       kind: '생활카드',
       sentence: `${roomName}에 기록이 날을 바꿔가며 모이고 있어요.`,
       state: '자라는 중',
@@ -194,11 +223,33 @@ export async function GET(req) {
     })
   }
 
+  // 수정 반응 적용: 아니에요/보여주지 마세요는 물러나고, 고친 문장이 앞면 중심이 된다.
+  const strengthUp = { '작은 신호': '모이는 중', '모이는 중': '단단함', '단단함': '단단함' }
+  const reacted = []
+  for (const card of cards) {
+    const reaction = reactionByCard.get(card.card_key)
+    if (reaction?.reaction === 'no' || reaction?.reaction === 'hide') continue
+    if (hiddenTopics.has(card.topic_key) && reaction?.reaction !== 'yes' && reaction?.reaction !== 'different') continue
+    if (reaction?.reaction === 'yes') {
+      reacted.push({ ...card, reaction: 'yes', strength: strengthUp[card.strength] || card.strength })
+    } else if (reaction?.reaction === 'different' && reaction.corrected_sentence) {
+      reacted.push({
+        ...card,
+        reaction: 'different',
+        original_sentence: card.sentence,
+        sentence: reaction.corrected_sentence,
+        inference: false,
+      })
+    } else {
+      reacted.push({ ...card, reaction: null })
+    }
+  }
+
   // 오늘 발견은 최대 3장. 나머지는 자라는 카드로 물러난다.
   const seen = new Set()
-  const unique = cards.filter((c) => {
-    if (seen.has(c.id)) return false
-    seen.add(c.id)
+  const unique = reacted.filter((c) => {
+    if (seen.has(c.card_key)) return false
+    seen.add(c.card_key)
     return true
   })
 
@@ -218,4 +269,65 @@ export async function GET(req) {
     },
     { headers: { 'Cache-Control': 'no-store' } },
   )
+}
+
+const REACTIONS = ['yes', 'different', 'no', 'hide']
+
+export async function POST(req) {
+  let body
+  try {
+    body = await req.json()
+  } catch {
+    return Response.json({ _error: 'invalid_json' }, { status: 400 })
+  }
+  const { owner_key, card_key, topic_key, room_id, reaction, corrected_sentence, original_sentence } = body || {}
+  if (!owner_key) return Response.json({ _error: 'owner_key_required' }, { status: 400 })
+  if (!card_key || !REACTIONS.includes(reaction)) {
+    return Response.json({ _error: 'card_key_and_valid_reaction_required' }, { status: 400 })
+  }
+  const corrected = String(corrected_sentence || '').trim().slice(0, 300)
+  if (reaction === 'different' && !corrected) {
+    return Response.json({ _error: 'corrected_sentence_required' }, { status: 400 })
+  }
+
+  const { getSupabase } = await import('@/lib/supabase')
+  const supabase = getSupabase()
+  if (!supabase) return Response.json({ _error: 'supabase_init_failed' }, { status: 500 })
+
+  const payload = {
+    owner_key,
+    room_id: room_id || null,
+    type: 'mindworld_reaction',
+    content: corrected || String(original_sentence || card_key).slice(0, 300),
+    meta: {
+      mindworld: {
+        card_key: String(card_key).slice(0, 200),
+        topic_key: topic_key ? String(topic_key).slice(0, 200) : null,
+        reaction,
+        corrected_sentence: corrected || null,
+        original_sentence: original_sentence ? String(original_sentence).slice(0, 300) : null,
+      },
+    },
+    relations: {},
+  }
+
+  let { error } = await supabase.from('messages').insert(payload)
+  if (error && !payload.room_id) {
+    // room_id가 필수인 스키마면 내 최근 글의 방을 닻으로 쓴다.
+    // type이 달라 방 포스팅에는 보이지 않는다.
+    const { data: anchor } = await supabase
+      .from('messages')
+      .select('room_id')
+      .eq('owner_key', owner_key)
+      .not('room_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (anchor?.room_id) {
+      const retry = await supabase.from('messages').insert({ ...payload, room_id: anchor.room_id })
+      error = retry.error
+    }
+  }
+  if (error) return Response.json({ _error: error.message }, { status: 500 })
+  return Response.json({ data: { card_key, reaction } }, { headers: { 'Cache-Control': 'no-store' } })
 }
