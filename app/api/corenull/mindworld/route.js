@@ -1,6 +1,7 @@
 // CoreNull - MindWorld API (2단계: 수정 반응)
-// 반응은 messages에 type='mindworld_reaction' 행으로 남긴다. 글 목록은
-// post/fruit/comment만 읽으므로 마당·방 포스팅에 섞이지 않고, 원본도 지워지지 않는다.
+// 반응은 내 기록(messages) meta.mindworld_reactions에 얹어 남긴다.
+// messages_type_check가 새 type을 막아 전용 행은 만들 수 없고, meta는 기존 패턴이다.
+// 원본 글 내용은 건드리지 않는다.
 // 카드 정체성은 card_key(재료+대상)로 고정해 같은 발견이 다시 떠도 반응이 이어진다.
 // 카드 재료는 실제 기록만 쓴다. 새 분석 엔진을 만들지 않는다.
 //  1) CoreHub 발견(Opportunity) — 기존 프록시 경로 재사용, 소비하지 않는다
@@ -82,11 +83,11 @@ export async function GET(req) {
       .limit(200),
     supabase
       .from('messages')
-      .select('id, content, meta, created_at')
+      .select('id, meta, created_at')
       .in('owner_key', ownerKeys)
-      .eq('type', 'mindworld_reaction')
+      .not('meta->mindworld_reactions', 'is', null)
       .order('created_at', { ascending: false })
-      .limit(200),
+      .limit(50),
   ])
   if (fruitsRes.error) return Response.json({ _error: fruitsRes.error.message }, { status: 500 })
   if (postsRes.error) return Response.json({ _error: postsRes.error.message }, { status: 500 })
@@ -98,9 +99,16 @@ export async function GET(req) {
   const reactionByCard = new Map()
   const hiddenTopics = new Set()
   for (const row of reactionsRes.data || []) {
-    const mw = row.meta?.mindworld
-    if (!mw?.card_key || reactionByCard.has(mw.card_key)) continue
-    reactionByCard.set(mw.card_key, { ...mw, corrected_sentence: mw.corrected_sentence || row.content || '', at: row.created_at })
+    const map = row.meta?.mindworld_reactions || {}
+    for (const [cardKey, mw] of Object.entries(map)) {
+      if (!mw?.reaction) continue
+      const prev = reactionByCard.get(cardKey)
+      if (!prev || String(mw.at || '') > String(prev.at || '')) {
+        reactionByCard.set(cardKey, { ...mw, card_key: cardKey })
+      }
+    }
+  }
+  for (const mw of reactionByCard.values()) {
     if (mw.reaction === 'hide' && mw.topic_key) hiddenTopics.add(mw.topic_key)
   }
 
@@ -294,40 +302,53 @@ export async function POST(req) {
   const supabase = getSupabase()
   if (!supabase) return Response.json({ _error: 'supabase_init_failed' }, { status: 500 })
 
-  const payload = {
-    owner_key,
-    room_id: room_id || null,
-    type: 'mindworld_reaction',
-    content: corrected || String(original_sentence || card_key).slice(0, 300),
-    meta: {
-      mindworld: {
-        card_key: String(card_key).slice(0, 200),
-        topic_key: topic_key ? String(topic_key).slice(0, 200) : null,
-        reaction,
-        corrected_sentence: corrected || null,
-        original_sentence: original_sentence ? String(original_sentence).slice(0, 300) : null,
-      },
-    },
-    relations: {},
-  }
-
-  let { error } = await supabase.from('messages').insert(payload)
-  if (error && !payload.room_id) {
-    // room_id가 필수인 스키마면 내 최근 글의 방을 닻으로 쓴다.
-    // type이 달라 방 포스팅에는 보이지 않는다.
-    const { data: anchor } = await supabase
+  // 닻이 될 내 기록: 카드 방의 최근 글 우선, 없으면 내 최근 기록.
+  let anchorQuery = supabase
+    .from('messages')
+    .select('id, meta')
+    .eq('owner_key', owner_key)
+    .in('type', ['post', 'fruit'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (room_id) anchorQuery = anchorQuery.eq('room_id', room_id)
+  let { data: anchor } = await anchorQuery.maybeSingle()
+  if (!anchor && room_id) {
+    const fallback = await supabase
       .from('messages')
-      .select('room_id')
+      .select('id, meta')
       .eq('owner_key', owner_key)
-      .not('room_id', 'is', null)
+      .in('type', ['post', 'fruit'])
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
-    if (anchor?.room_id) {
-      const retry = await supabase.from('messages').insert({ ...payload, room_id: anchor.room_id })
-      error = retry.error
-    }
+    anchor = fallback.data
   }
+  if (!anchor) return Response.json({ _error: 'no_record_to_anchor_reaction' }, { status: 400 })
+
+  const entry = {
+    reaction,
+    topic_key: topic_key ? String(topic_key).slice(0, 200) : null,
+    corrected_sentence: corrected || null,
+    original_sentence: original_sentence ? String(original_sentence).slice(0, 300) : null,
+    at: new Date().toISOString(),
+  }
+  const meta = anchor.meta || {}
+  const nextMeta = {
+    ...meta,
+    mindworld_reactions: {
+      ...(meta.mindworld_reactions || {}),
+      [String(card_key).slice(0, 200)]: entry,
+    },
+    mindworld_reaction_history: [
+      ...(Array.isArray(meta.mindworld_reaction_history) ? meta.mindworld_reaction_history : []).slice(-49),
+      { card_key: String(card_key).slice(0, 200), ...entry },
+    ],
+  }
+  const { error } = await supabase
+    .from('messages')
+    .update({ meta: nextMeta })
+    .eq('id', anchor.id)
+    .eq('owner_key', owner_key)
   if (error) return Response.json({ _error: error.message }, { status: 500 })
   return Response.json({ data: { card_key, reaction } }, { headers: { 'Cache-Control': 'no-store' } })
 }
