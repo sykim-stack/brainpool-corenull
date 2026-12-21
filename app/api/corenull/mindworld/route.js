@@ -7,6 +7,8 @@
 //  1) CoreHub 발견(Opportunity) — 기존 프록시 경로 재사용, 소비하지 않는다
 //  2) 서재 열매 — 씨앗이 열매가 된 기록
 //  3) 내 글 반복 — 같은 방에 서로 다른 날 기록이 모인 경우 (결정적 집계)
+// 진입 관점: ?from=corering 이면 언어카드(suggest.translation.help)를 먼저,
+// 그 외(현관 등 기본)는 기존 생활 먼저 순서 그대로. 카드 재료는 만들지 않는다.
 // 발견이 없으면 빈 배열. 억지로 카드를 만들지 않는다.
 
 export const dynamic = 'force-dynamic'
@@ -45,6 +47,7 @@ function dateLabel(iso) {
 export async function GET(req) {
   const { searchParams } = new URL(req.url)
   const owner_key = searchParams.get('owner_key')
+  const languageFirst = searchParams.get('from') === 'corering'
   if (!owner_key) {
     return Response.json({ _error: 'owner_key_required' }, { status: 400 })
   }
@@ -255,15 +258,20 @@ export async function GET(req) {
 
   // 오늘 발견은 최대 3장. 나머지는 자라는 카드로 물러난다.
   const seen = new Set()
-  const unique = reacted.filter((c) => {
+  const deduped = reacted.filter((c) => {
     if (seen.has(c.card_key)) return false
     seen.add(c.card_key)
     return true
   })
+  // 코어링에서 들어오면 언어카드를 오늘 발견 맨 앞으로(안정 정렬, 나머지는 기존 순서).
+  const unique = languageFirst
+    ? [...deduped].sort((a, b) => Number(b.kind === '언어카드') - Number(a.kind === '언어카드'))
+    : deduped
 
   return Response.json(
     {
       data: {
+        viewpoint: languageFirst ? 'language-first' : 'life-first',
         today: unique.slice(0, 3),
         growing: unique.slice(3, 8),
         shelf: fruits.slice(0, 10).map((f) => ({

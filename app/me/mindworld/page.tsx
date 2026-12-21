@@ -41,12 +41,15 @@ export default function MindWorldPage() {
   const [draft, setDraft] = useState('')
   const [savingKey, setSavingKey] = useState('')
   const [notice, setNotice] = useState('')
+  const [fromCorering, setFromCorering] = useState(false)
   const router = useRouter()
 
-  const load = useCallback(async (key: string) => {
+  const load = useCallback(async (key: string, languageFirst = false) => {
     setLoadState('loading')
     try {
-      const res = await fetch(`/api/corenull/mindworld?owner_key=${encodeURIComponent(key)}`)
+      const params = new URLSearchParams({ owner_key: key })
+      if (languageFirst) params.set('from', 'corering')
+      const res = await fetch(`/api/corenull/mindworld?${params.toString()}`)
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.data) throw new Error('mindworld_load_failed')
       setToday(Array.isArray(data.data.today) ? data.data.today : [])
@@ -82,19 +85,22 @@ export default function MindWorldPage() {
       if (reaction === 'hide') setNotice('이 주제는 조용히 숨겼어요.')
       if (reaction === 'yes') setNotice('맞다고 확인했어요. 카드가 단단해져요.')
       if (reaction === 'different') setNotice('고친 문장이 카드 앞면이 됐어요.')
-      await load(ownerKey)
+      await load(ownerKey, fromCorering)
     } catch {
       setNotice('반응을 저장하지 못했어요. 다시 눌러주세요.')
     } finally {
       setSavingKey('')
     }
-  }, [ownerKey, load])
+  }, [ownerKey, load, fromCorering])
 
   useEffect(() => {
     const key = getOwnerKey()
+    const languageFirst =
+      new URLSearchParams(window.location.search).get('from') === 'corering'
+    setFromCorering(languageFirst)
     setOwnerKey(key)
     setOwnerReady(true)
-    if (key) void load(key)
+    if (key) void load(key, languageFirst)
   }, [load])
 
   if (!ownerReady) return null
@@ -197,6 +203,9 @@ export default function MindWorldPage() {
             흩어진 내 발자국 사이에 길이 생겼을 때, 그 길을 다시 걸어볼 수 있게 보여주는 방이에요.
             이 방은 주인만 봐요.
           </p>
+          {fromCorering && (
+            <p style={styles.viewpoint}>코어링에서 들어왔어요 · 언어 발견 먼저</p>
+          )}
         </div>
 
         {notice && <p style={styles.notice} role="status">{notice}</p>}
@@ -206,7 +215,7 @@ export default function MindWorldPage() {
         {loadState === 'error' && (
           <div style={styles.errorBox} role="alert">
             <span>마인드월드를 불러오지 못했어요.</span>
-            <button type="button" style={styles.retryBtn} onClick={() => void load(ownerKey)}>
+            <button type="button" style={styles.retryBtn} onClick={() => void load(ownerKey, fromCorering)}>
               다시 불러오기
             </button>
           </div>
@@ -275,6 +284,11 @@ const styles: Record<string, React.CSSProperties> = {
   intro: { marginBottom: 16 },
   title: { fontSize: 22, fontWeight: 700, color: '#1C1208', margin: '4px 0 6px', wordBreak: 'keep-all' },
   subtitle: { fontSize: 13, color: '#7A6650', lineHeight: 1.6, margin: 0, wordBreak: 'keep-all' },
+  viewpoint: {
+    display: 'inline-block', fontSize: 11, fontWeight: 600, color: '#8A5A22',
+    background: 'rgba(193,127,60,0.12)', borderRadius: 999, padding: '3px 10px',
+    margin: '8px 0 0', lineHeight: 1.4,
+  },
   calm: { fontSize: 13, color: '#9A8470', lineHeight: 1.6 },
   errorBox: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
