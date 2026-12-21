@@ -365,6 +365,10 @@ const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     position: 'relative',
     isolation: 'isolate',
+    /* 문패 아래 집 전환 목록이 다음 섹션(골목 카드 등) 위로 떠야 한다.
+       isolation만으로는 층위가 auto라 뒤 섹션의 변환·z-index 요소가
+       목록을 덮어 둘째 집이 잘렸다. 탭바(100)·플로팅(150) 아래로 둔다. */
+    zIndex: 40,
   },
   /* 커버+문패 전체를 덮는 단일 배경 레이어. 위치·크기가 하나로 계산돼
      경계에서 이미지가 끊기지 않고 문패 뒤까지 그대로 이어진다. */
