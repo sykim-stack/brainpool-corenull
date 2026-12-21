@@ -32,11 +32,11 @@ export default function YardHouseHandles({
 
   useEffect(() => {
     if (!open) return
-    const onDoc = (e: MouseEvent) => {
+    const onDoc = (e: PointerEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
+    document.addEventListener('pointerdown', onDoc)
+    return () => document.removeEventListener('pointerdown', onDoc)
   }, [open])
 
   const active = houses.find((h) => h.id === activeHouseId)
@@ -162,8 +162,10 @@ const styles: Record<string, React.CSSProperties> = {
     transform: 'translateX(-50%)',
     top: '100%',
     marginTop: 6,
+    width: 'min(280px, calc(100vw - 32px))',
     minWidth: 200,
-    maxWidth: 280,
+    maxHeight: 'min(320px, 60vh)',
+    overflowY: 'auto',
     background: '#FEFCF8',
     border: '1px solid rgba(92,61,46,0.12)',
     borderRadius: 12,
