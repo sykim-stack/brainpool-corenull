@@ -360,16 +360,16 @@ if (loading) {
           <div style={countdownLeft}>
             <span>{countdown.bloomed ? '🌸' : '🌱'}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <span>{countdown.label}</span>
+              <span style={{ wordBreak: 'keep-all' }}>{countdown.label}</span>
               {room.bloom_date && (
-                <span style={{ fontSize: 11, color: '#9A8470', fontWeight: 500 }}>
+                <span style={{ fontSize: 11, color: '#9A8470', fontWeight: 500, wordBreak: 'keep-all' }}>
                   {new Date(room.bloom_date).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
                 </span>
               )}
             </div>
           </div>
           {countdown.bloomed && isOwner && (
-            <div style={{ ...countdownRight, gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <div style={countdownRight}>
               {placed ? (
                 <span style={harvestedBadge}>
                   {placed === 'yard' ? '🏡 마당에 열매글로 남았어요' : '📚 서재로 보냈어요'}
@@ -557,27 +557,32 @@ const btnSecondary: React.CSSProperties = {
   background: '#FEFCF8', color: '#5C3D2E', cursor: 'pointer', fontSize: 13,
 }
 const countdownBanner: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+  display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10,
   margin: '10px 16px 4px', padding: '12px 14px', borderRadius: 12, border: '1px solid',
   background: '#fef3e2', color: '#C17F3C', fontWeight: 600,
 }
 const countdownLeft: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1,
+  display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, width: '100%',
 }
+// 자리 선택 버튼 줄 — 오른쪽 연필 FAB(56px + 여백 16px)와 겹치지 않게 자리 비움
 const countdownRight: React.CSSProperties = {
-  flexShrink: 0, display: 'flex', alignItems: 'center',
+  display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+  paddingRight: 72, boxSizing: 'border-box',
 }
 const fruitBtn: React.CSSProperties = {
-  border: 'none', borderRadius: 999, padding: '8px 14px',
+  flex: 1, minWidth: 0,
+  border: 'none', borderRadius: 999, padding: '10px 8px',
   background: '#2C1810', color: '#FEFCF8', fontSize: 12, fontWeight: 700,
   cursor: 'pointer', whiteSpace: 'nowrap',
 }
 const harvestBtn: React.CSSProperties = {
-  border: '1px solid rgba(74,124,63,0.35)', borderRadius: 999, padding: '8px 14px',
+  flex: 1, minWidth: 0,
+  border: '1px solid rgba(74,124,63,0.35)', borderRadius: 999, padding: '10px 8px',
   background: '#FEFCF8', color: '#4A7C3F', fontSize: 12, fontWeight: 700,
   cursor: 'pointer', whiteSpace: 'nowrap',
 }
 const harvestedBadge: React.CSSProperties = {
+  alignSelf: 'flex-start', wordBreak: 'keep-all',
   fontSize: 12, fontWeight: 700, color: '#4A7C3F',
   background: 'rgba(74,124,63,0.12)', border: '1px solid rgba(74,124,63,0.25)',
   borderRadius: 999, padding: '6px 12px',
