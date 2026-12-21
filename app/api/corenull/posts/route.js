@@ -93,14 +93,17 @@ const handleGet = async (req, traceId) => {
     const roomById = new Map(rooms.map((rm) => [rm.id, rm]))
     const { data: posts, error: postsError } = await supabase
       .from('messages')
-      .select('id, room_id, house_id, type, content, meta, created_at')
+      .select('id, room_id, house_id, type, content, meta, created_at, harvested_at')
       .in('room_id', rooms.map((rm) => rm.id))
       .in('type', ['post', 'fruit'])
       .not('meta', 'cs', '{"deleted":true}')
       .order('created_at', { ascending: false })
       .limit(limit)
     if (postsError) return Response.json({ _error: postsError.message, traceId }, { status: 500 })
-    const postRows = posts || []
+    // 서재로 간 열매는 광장에 남지 않는다 (마당 열매글만 보인다)
+    const postRows = (posts || []).filter(
+      (p) => !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
+    )
     if (postRows.length === 0) return Response.json({ data: [], traceId })
 
     // 댓글 수는 실제 댓글 행으로 센다 (meta.comment_count는 채워지지 않는다).
@@ -187,7 +190,11 @@ const handleGet = async (req, traceId) => {
     .order('created_at', { ascending: false })
   if (error) return Response.json({ _error: error.message, traceId }, { status: 500 })
 
-  const rows = (data || []).slice().sort((a, b) => {
+  // 서재로 간 열매는 방 포스팅 목록에 남지 않는다. 자리 미정/마당 열매는 배너·열매글용으로 유지.
+  const visible = (data || []).filter(
+    (p) => !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
+  )
+  const rows = visible.slice().sort((a, b) => {
     const pa = a.meta?.pinned ? 1 : 0
     const pb = b.meta?.pinned ? 1 : 0
     if (pa !== pb) return pb - pa

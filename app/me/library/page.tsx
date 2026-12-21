@@ -423,6 +423,13 @@ function LibraryPageContent() {
                     badges={['🍎 열매']}
                     onClick={() => router.push(`/posts/${fruit.id}`)}
                   />
+                  {(fruit.room_name || fruit.harvested_at) && (
+                    <div style={{ fontSize: 12, color: '#8a7a63', margin: '2px 4px 6px' }}>
+                      {[fruit.room_name, fruit.harvested_at ? `${new Date(fruit.harvested_at).toLocaleDateString('ko-KR')} 서재에 둠` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
                   <button
                     type="button"
                     style={styles.toggleBtn}

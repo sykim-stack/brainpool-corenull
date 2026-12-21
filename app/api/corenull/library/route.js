@@ -105,6 +105,22 @@ const handleGet = async (req, traceId) => {
     return true
   })
 
+  // 서재 열매 카드 맥락: 어느 방에서 자랐는지 붙인다 (기존 열매도 빈 카드가 되지 않게)
+  const fruitRows = [...new Map((harvestedFruitsRes.data || []).map((f) => [f.id, f])).values()]
+  const fruitRoomIds = [...new Set(fruitRows.map((f) => f.room_id).filter(Boolean))]
+  let roomNameById = new Map()
+  if (fruitRoomIds.length > 0) {
+    const { data: fruitRooms } = await supabase
+      .from('corenull_rooms')
+      .select('id, room_name')
+      .in('id', fruitRoomIds)
+    roomNameById = new Map((fruitRooms || []).map((r) => [r.id, r.room_name]))
+  }
+  const harvested_fruits = fruitRows.map((f) => ({
+    ...f,
+    room_name: roomNameById.get(f.room_id) || null,
+  }))
+
   const dedupeById = (rows) => {
     const seen = new Set()
     return (rows || []).filter((row) => {
@@ -121,7 +137,7 @@ const handleGet = async (req, traceId) => {
       saved_posts,
       ended_bookmarks,
       my_posts: dedupeById(myPostsRes.data),
-      harvested_fruits: dedupeById(harvestedFruitsRes.data),
+      harvested_fruits,
     },
     traceId,
   })

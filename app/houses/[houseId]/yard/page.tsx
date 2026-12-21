@@ -174,8 +174,10 @@ export default async function HouseYardPage({
           .in('type', ['post', 'comment', 'fruit'])
           .not('meta', 'cs', '{"deleted":true}')
           .order('created_at', { ascending: false })
-          .limit(1)
-        const latest = (res.data || [])[0]
+          .limit(20)
+        const latest = (res.data || []).find(
+          (p: any) => p.type !== 'comment' && !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
+        )
         if (!latest) return null
         return {
           id: latest.id,
@@ -233,8 +235,10 @@ async function loadHouseRoomSlots(supabase: any, h: { id: string; title?: string
           .in('type', ['post', 'comment', 'fruit'])
           .not('meta', 'cs', '{"deleted":true}')
           .order('created_at', { ascending: false })
-          .limit(1)
-        const latest = (pd.data || [])[0]
+          .limit(20)
+        const latest = (pd.data || []).find(
+          (p: any) => p.type !== 'comment' && !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
+        )
         return {
           roomId: rm.id,
           roomName: rm.room_name,
