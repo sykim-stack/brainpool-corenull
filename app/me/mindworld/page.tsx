@@ -7,13 +7,19 @@ import OwnerGate from '@/components/corenull/OwnerGate'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 
-// /me/mindworld — 마인드월드 1단계. 주인만 보는 읽기 전용 방.
+// /me/mindworld — 마인드월드 2단계. 주인만 보는 방 + 수정 반응.
 // 오늘 발견한 나(최대 3장) → 근거 보기 → 원본. 발견이 없으면 조용한 방 그대로.
-// 수정 반응·합치기·공유는 아직 없다 (기획 2단계 이후).
+// 맞아요 / 조금 달라요(고친 문장이 앞면 중심) / 아니에요 / 보여주지 마세요.
 
 type Evidence = { label: string; href: string; date: string }
+type Reaction = 'yes' | 'different' | 'no' | 'hide'
 type Card = {
   id: string
+  card_key: string
+  topic_key: string
+  room_id: string | null
+  reaction: Reaction | null
+  original_sentence?: string
   kind: string
   sentence: string
   state: string
@@ -31,6 +37,10 @@ export default function MindWorldPage() {
   const [growing, setGrowing] = useState<Card[]>([])
   const [shelf, setShelf] = useState<ShelfItem[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [editingKey, setEditingKey] = useState('')
+  const [draft, setDraft] = useState('')
+  const [savingKey, setSavingKey] = useState('')
+  const [notice, setNotice] = useState('')
   const router = useRouter()
 
   const load = useCallback(async (key: string) => {
@@ -47,6 +57,38 @@ export default function MindWorldPage() {
       setLoadState('error')
     }
   }, [])
+
+  const react = useCallback(async (card: Card, reaction: Reaction, corrected = '') => {
+    setSavingKey(card.card_key)
+    setNotice('')
+    try {
+      const res = await fetch('/api/corenull/mindworld', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          owner_key: ownerKey,
+          card_key: card.card_key,
+          topic_key: card.topic_key,
+          room_id: card.room_id,
+          reaction,
+          corrected_sentence: corrected,
+          original_sentence: card.original_sentence || card.sentence,
+        }),
+      })
+      if (!res.ok) throw new Error('reaction_failed')
+      setEditingKey('')
+      setDraft('')
+      if (reaction === 'no') setNotice('카드를 물렸어요. 같은 해석은 다시 올리지 않아요.')
+      if (reaction === 'hide') setNotice('이 주제는 조용히 숨겼어요.')
+      if (reaction === 'yes') setNotice('맞다고 확인했어요. 카드가 단단해져요.')
+      if (reaction === 'different') setNotice('고친 문장이 카드 앞면이 됐어요.')
+      await load(ownerKey)
+    } catch {
+      setNotice('반응을 저장하지 못했어요. 다시 눌러주세요.')
+    } finally {
+      setSavingKey('')
+    }
+  }, [ownerKey, load])
 
   useEffect(() => {
     const key = getOwnerKey()
@@ -70,6 +112,60 @@ export default function MindWorldPage() {
       </p>
       {card.inference && (
         <p style={styles.inference}>이 연결은 기록에서 추론한 것이에요.</p>
+      )}
+      {card.reaction === 'different' && card.original_sentence && (
+        <p style={styles.originalSentence}>처음 추론: {card.original_sentence}</p>
+      )}
+      {card.reaction === 'yes' && <p style={styles.confirmed}>내 확인 · 맞아요</p>}
+      <div style={styles.reactionRow}>
+        {([
+          ['yes', '맞아요'],
+          ['different', '조금 달라요'],
+          ['no', '아니에요'],
+          ['hide', '보여주지 마세요'],
+        ] as [Reaction, string][]).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            disabled={savingKey === card.card_key}
+            style={card.reaction === value ? styles.reactionBtnActive : styles.reactionBtn}
+            onClick={() => {
+              if (value === 'different') {
+                setEditingKey(editingKey === card.card_key ? '' : card.card_key)
+                setDraft(card.reaction === 'different' ? card.sentence : '')
+              } else {
+                void react(card, value)
+              }
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {editingKey === card.card_key && (
+        <div style={styles.editBox}>
+          <textarea
+            style={styles.textarea}
+            value={draft}
+            maxLength={300}
+            rows={3}
+            placeholder="내 문장으로 고쳐주세요. 예: 자격증 때문이 아니라, 아내에게 해주고 싶어서 요리하는 거예요."
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div style={styles.editActions}>
+            <button
+              type="button"
+              style={styles.saveBtn}
+              disabled={!draft.trim() || savingKey === card.card_key}
+              onClick={() => void react(card, 'different', draft.trim())}
+            >
+              이 문장으로 바꾸기
+            </button>
+            <button type="button" style={styles.cancelBtn} onClick={() => setEditingKey('')}>
+              취소
+            </button>
+          </div>
+        </div>
       )}
       <details style={styles.evidenceBox}>
         <summary style={styles.evidenceSummary}>근거 보기</summary>
@@ -102,6 +198,8 @@ export default function MindWorldPage() {
             이 방은 주인만 봐요.
           </p>
         </div>
+
+        {notice && <p style={styles.notice} role="status">{notice}</p>}
 
         {loadState === 'loading' && <p style={styles.calm}>기록 사이의 길을 확인하고 있어요…</p>}
 
@@ -245,6 +343,37 @@ const styles: Record<string, React.CSSProperties> = {
   },
   shelfTitle: { flex: 1, minWidth: 0, fontSize: 13, color: '#2C1810', wordBreak: 'keep-all' },
   shelfMeta: { flexShrink: 0, fontSize: 11, color: '#9A8470' },
+  originalSentence: { fontSize: 12, color: '#9A8470', lineHeight: 1.5, margin: '0 0 4px', wordBreak: 'keep-all' },
+  confirmed: { fontSize: 12, fontWeight: 600, color: '#5C7A3A', margin: '0 0 4px' },
+  notice: {
+    fontSize: 13, color: '#5C4A35', background: 'rgba(193,127,60,0.1)',
+    border: '1px solid rgba(193,127,60,0.22)', borderRadius: 12,
+    padding: '10px 14px', margin: '0 0 14px', lineHeight: 1.5, wordBreak: 'keep-all',
+  },
+  reactionRow: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  reactionBtn: {
+    padding: '7px 12px', borderRadius: 999, font: 'inherit', fontSize: 12, fontWeight: 600,
+    background: '#FEFCF8', color: '#5C4A35', border: '1px solid rgba(92,61,46,0.22)', cursor: 'pointer',
+  },
+  reactionBtnActive: {
+    padding: '7px 12px', borderRadius: 999, font: 'inherit', fontSize: 12, fontWeight: 700,
+    background: '#2C1810', color: '#FEFCF8', border: '1px solid #2C1810', cursor: 'pointer',
+  },
+  editBox: { marginTop: 10 },
+  textarea: {
+    width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 14, lineHeight: 1.55,
+    color: '#1C1208', background: '#FEFCF8', border: '1px solid rgba(92,61,46,0.25)',
+    borderRadius: 12, padding: '10px 12px', resize: 'vertical',
+  },
+  editActions: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  saveBtn: {
+    padding: '9px 16px', borderRadius: 999, font: 'inherit', fontSize: 13, fontWeight: 700,
+    background: '#2C1810', color: '#FEFCF8', border: 'none', cursor: 'pointer',
+  },
+  cancelBtn: {
+    padding: '9px 14px', borderRadius: 999, font: 'inherit', fontSize: 13, fontWeight: 600,
+    background: 'none', color: '#7A6650', border: '1px solid rgba(92,61,46,0.2)', cursor: 'pointer',
+  },
   backBtn: {
     marginTop: 8, padding: '10px 4px', background: 'none', border: 'none',
     fontSize: 13, fontWeight: 600, color: '#8A5A22', cursor: 'pointer',
