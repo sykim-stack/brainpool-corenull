@@ -6,6 +6,12 @@ import FloatingActions from '@/components/blocks/FloatingActions'
 export const metadata: Metadata = {
   title: 'CoreNull',
   description: '언어가 없는 생활 공간',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'CoreNull',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
