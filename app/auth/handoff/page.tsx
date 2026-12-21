@@ -12,6 +12,10 @@ export default function CoreHandoffPage() {
     started.current = true
 
     const ticket = new URLSearchParams(window.location.hash.slice(1)).get('ticket') || ''
+    // 목적지는 허용목록만 받는다(오픈 리다이렉트 방지). 코어링 바로가기용.
+    const nextParam = new URLSearchParams(window.location.search).get('next') || ''
+    const ALLOWED_NEXT = ['/yard', '/me/mindworld?from=corering']
+    const next = ALLOWED_NEXT.includes(nextParam) ? nextParam : '/'
     window.history.replaceState(null, '', window.location.pathname)
     if (!ticket) {
       setMessage('인증 전달 정보가 없거나 이미 만료되었습니다. 이전 Core에서 다시 시작해 주세요.')
@@ -38,7 +42,7 @@ export default function CoreHandoffPage() {
         }
         setOwnerKey(result.data.owner_key)
         setMessage('기존 Owner 연결을 확인했습니다. CoreNull로 이동합니다…')
-        window.location.replace('/')
+        window.location.replace(next)
       })
       .catch((error) => setMessage(error?.message || '인증 전달에 실패했습니다.'))
   }, [])
