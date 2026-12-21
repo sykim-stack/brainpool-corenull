@@ -191,6 +191,13 @@ export default function MePage() {
       onClick: () => router.push('/me/neighbors'),
     },
     {
+      icon: '🌌',
+      label: '마인드월드',
+      desc: '오늘 발견한 나 · 주인만 보는 방',
+      count: '',
+      onClick: () => router.push('/me/mindworld'),
+    },
+    {
       icon: '🏡',
       label: activeHouse ? '집 손보기' : '집 만들기',
       desc: activeHouse ? '마당·거실 배경 바꾸기' : '아직 내 집이 없어요',
