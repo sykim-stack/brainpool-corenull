@@ -64,7 +64,12 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
 
   const [room, setRoom] = useState<Room | null>(initialData?.room || null)
   const [house, setHouse] = useState<House | null>(initialData?.house || null)
-  const [posts, setPosts] = useState<Post[]>(initialData?.posts || [])
+  const isVisiblePost = (p: any) =>
+    !p.meta?.deleted &&
+    (p.type === 'post'
+      ? !p.meta?.archived
+      : p.type === 'fruit' && p.meta?.place === 'yard' && !p.harvested_at)
+  const [posts, setPosts] = useState<Post[]>((initialData?.posts || []).filter(isVisiblePost))
   const [loading, setLoading] = useState(!initialData)
   const [error, setError] = useState<string | null>(null)
   const [isMember, setIsMember] = useState(false)
@@ -132,6 +137,10 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
       if (data.data) {
         setFruit(data.data.fruit)
         setPlaced(place)
+        setPosts((prev) => {
+          const rest = prev.filter((p: any) => p.id !== data.data.fruit.id)
+          return place === 'yard' ? [data.data.fruit, ...rest] : rest
+        })
         setRoom((r) => (r ? { ...r, seed_mode: false } : r))
       }
     } catch { /* ignore */ }
@@ -189,7 +198,7 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
       const pRes = await fetch(`/api/corenull/posts?room_id=${roomId}&owner_key=${ownerKey}`)
       const pData = await pRes.json()
       const all = pData.data || []
-      setPosts(all.filter((p: Post) => p.type === 'post' && !p.meta?.deleted && !p.meta?.archived))
+      setPosts(all.filter(isVisiblePost))
       // 방 단위 열매 1개 (가장 최근 fruit)
       const fruits = all.filter((p: any) => p.type === 'fruit' && !p.meta?.deleted)
       fruits.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -207,7 +216,7 @@ export default function RoomClient({ initialData }: { initialData?: any } = {}) 
     if (initialData?.room) {
       setRoom(initialData.room)
       setHouse(initialData.house || null)
-      setPosts(initialData.posts || [])
+      setPosts((initialData.posts || []).filter(isVisiblePost))
       setLoading(false)
 
       // 멤버십 검증 (기존 API와 동일한 권한 조건)

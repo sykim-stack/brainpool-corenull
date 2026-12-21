@@ -125,13 +125,15 @@ export default async function LivingPage() {
     rooms.map(async (rm: any) => {
       const pd = await supabase
         .from('messages')
-        .select('id, content, meta, created_at, room_id, type')
+        .select('id, content, meta, created_at, room_id, type, harvested_at')
         .eq('room_id', rm.id)
         .in('type', ['post', 'fruit'])
         .not('meta', 'cs', '{"deleted":true}')
         .order('created_at', { ascending: false })
         .limit(20)
-      const roomPosts = pd.data || []
+      const roomPosts = (pd.data || []).filter(
+        (p: any) => !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
+      )
       const latest = roomPosts[0]
       // 복도 방 신호: 글/댓글 수와 최근 활동(글·댓글 중 최신)
       const [postCountRes, commentRes] = await Promise.all([

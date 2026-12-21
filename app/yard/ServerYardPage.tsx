@@ -210,7 +210,7 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
         if (nbRoomIds.length === 0) return []
         const { data: nbPosts } = await supabase
           .from('messages')
-          .select('room_id, id, content, meta, created_at, type')
+          .select('room_id, id, content, meta, created_at, type, harvested_at')
           .in('room_id', nbRoomIds)
           .in('type', ['post', 'fruit'])
           .not('meta', 'cs', '{"deleted":true}')
@@ -218,6 +218,7 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
           .limit(100)
         const nbPostsByRoom: Record<string, any> = {}
         for (const p of nbPosts || []) {
+          if (p.type === 'fruit' && ((p as any).harvested_at || (p.meta as any)?.place === 'study' || (p.meta as any)?.archived)) continue
           if (p.room_id && !nbPostsByRoom[p.room_id]) nbPostsByRoom[p.room_id] = p
         }
         return (nbRooms || []).slice(0, 10).map(rm => {
