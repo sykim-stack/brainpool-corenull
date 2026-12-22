@@ -71,10 +71,14 @@ const handleGet = async (req, traceId) => {
     return Response.json({ _error: 'owner_key_or_house_id_required', traceId }, { status: 500 })
   }
 
+  // 로그인리스 link로 이어진 alias owner의 집도 함께 본다(읽기만 확장).
+  const { expandOwnerAliases } = await import('@/lib/identity/ownerAliases.mjs')
+  const ownerKeys = await expandOwnerAliases(supabase, [owner_key])
+
   const { data, error } = await supabase
     .from('corenull_houses')
     .select('*, corenull_rooms(*)')
-    .eq('owner_key', owner_key)
+    .in('owner_key', ownerKeys)
     .order('created_at', { ascending: false })
 
   if (error) return Response.json({ _error: error.message, traceId }, { status: 500 })

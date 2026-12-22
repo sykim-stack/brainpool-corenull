@@ -1,12 +1,13 @@
 'use client'
 
 // CoreNull → CoreRing/HajunAI 이동 버튼.
-// CoreRing은 로그인 없이 바로 열린다. 공유 세션(corehub_session)이 있으면
-// 자기 서버 프록시(/api/auth/handoffs/corering)가 CoreHub에서 ticket을
-// 발급받아 같은 주인으로 이어지고, 세션이 없거나 발급이 안 되면 그냥
-// CoreRing 주소로 이동해 로그인 없이 시작한다. Google 연결은 사용 조건이
-// 아니라 같은 주인 연결·복구 열쇠다.
-// HajunAI는 허용 목록 소유자에게만 보이고, handoff 전용 경로를 유지한다.
+// CoreRing은 로그인 없이 바로 열린다. 버튼은 언제나 먼저 자기 서버
+// 프록시(/api/auth/handoffs/corering)로 ticket 발급을 시도한다 — 공유
+// 세션이 있으면 auth handoff, 없으면 로그인리스 owner_key로 link
+// ticket이 발급돼 같은 주인으로 이어진다. 발급이 안 되면 그냥 CoreRing
+// 주소로 이동해 로그인 없이 시작한다. Google 연결은 사용 조건이 아니라
+// 복구 열쇠다.
+// HajunAI는 허용 목록 소유자에게만 보이고, 세션 전용 경로를 유지한다.
 
 import { useEffect, useState } from 'react'
 import { getOwnerKey } from '@/lib/ownerKey'
@@ -29,7 +30,7 @@ const TARGETS: { target: Target; label: string; icon: string; baseUrl: string }[
 ]
 
 const CORERING_GUIDE =
-  'CoreRing은 로그인 없이 바로 열려요. Google 연결은 같은 주인으로 이어주는 복구 열쇠예요.'
+  '로그인 없이 같은 주인으로 이어져요. Google 연결은 복구 열쇠예요.'
 
 const HAJUNAI_GUIDE =
   'HajunAI 연결은 Google 계정을 연결한 뒤에 열려요.'
@@ -39,7 +40,9 @@ export default function AppHandoffButtons() {
   const [error, setError] = useState('')
   // HajunAI는 일반 공개 전이라 서버 허용 목록에 있는 소유자에게만 보인다.
   const [hajunaiVisible, setHajunaiVisible] = useState(false)
-  // 공유 세션(corehub_session) 보유 여부. 없으면 CoreRing은 그냥 주소로 간다.
+  // handoff 가능 여부(공유 세션 또는 로그인리스 owner_key 보유).
+  // CoreRing은 이 값과 무관하게 언제나 ticket 발급을 먼저 시도하고,
+  // HajunAI만 세션 없으면 안내로 막는다.
   const [handoffReady, setHandoffReady] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -70,12 +73,10 @@ export default function AppHandoffButtons() {
 
   const openApp = async (target: Target, baseUrl: string, label: string) => {
     if (busy) return
-    if (handoffReady === false) {
-      if (target === 'corering') {
-        window.location.assign(baseUrl)
-      } else {
-        setError(HAJUNAI_GUIDE)
-      }
+    // HajunAI만 세션 전용. CoreRing은 세션이 없어도 owner_key link
+    // ticket으로 같은 주인 연결을 시도한다(실패하면 그냥 주소로).
+    if (target === 'hajunai' && handoffReady === false) {
+      setError(HAJUNAI_GUIDE)
       return
     }
     setBusy(target)
@@ -91,7 +92,7 @@ export default function AppHandoffButtons() {
       const ticket = result?.data?.ticket
 
       if (!response.ok || typeof ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
-        // 세션이 없거나 만료됐어도 CoreRing 자체는 로그인 없이 열린다.
+        // 발급이 안 돼도 CoreRing 자체는 로그인 없이 열린다.
         if (target === 'corering') {
           window.location.assign(baseUrl)
           return
@@ -143,7 +144,7 @@ export default function AppHandoffButtons() {
           </button>
         ))}
       </div>
-      {handoffReady === false && !error && (
+      {!error && (
         <div style={{ fontSize: 12, color: '#9A8470', textAlign: 'center', padding: '0 16px 12px', lineHeight: 1.5 }}>
           {CORERING_GUIDE}
         </div>
