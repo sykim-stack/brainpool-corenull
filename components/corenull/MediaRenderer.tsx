@@ -67,6 +67,45 @@ export default function MediaRenderer({
   const [index, setIndex] = useState(0)
   const [lightbox, setLightbox] = useState<number | null>(null)
   const touchX = useRef<number | null>(null)
+  const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 })
+  const gesture = useRef<{
+    mode: 'none' | 'pan' | 'pinch'
+    startX: number
+    startY: number
+    startDist: number
+    startScale: number
+    startPanX: number
+    startPanY: number
+    moved: boolean
+  }>({ mode: 'none', startX: 0, startY: 0, startDist: 0, startScale: 1, startPanX: 0, startPanY: 0, moved: false })
+  const lastTap = useRef(0)
+
+  const clampZoom = useCallback((scale: number, x: number, y: number) => {
+    const s = Math.min(4, Math.max(1, scale))
+    if (s <= 1) return { scale: 1, x: 0, y: 0 }
+    const maxX = ((s - 1) * (typeof window !== 'undefined' ? window.innerWidth : 800)) / 2
+    const maxY = ((s - 1) * (typeof window !== 'undefined' ? window.innerHeight : 800)) / 2
+    return {
+      scale: s,
+      x: Math.min(maxX, Math.max(-maxX, x)),
+      y: Math.min(maxY, Math.max(-maxY, y)),
+    }
+  }, [])
+
+  const resetZoom = useCallback(() => setZoom({ scale: 1, x: 0, y: 0 }), [])
+  const toggleZoom = useCallback(() => {
+    setZoom((z) => (z.scale > 1 ? { scale: 1, x: 0, y: 0 } : { scale: 2.5, x: 0, y: 0 }))
+  }, [])
+  const stepZoom = useCallback(
+    (factor: number) => {
+      setZoom((z) => clampZoom(z.scale * factor, z.x, z.y))
+    },
+    [clampZoom],
+  )
+
+  useEffect(() => {
+    resetZoom()
+  }, [lightbox, resetZoom])
 
   if (!media || media.length === 0) return null
 
@@ -102,6 +141,10 @@ export default function MediaRenderer({
     go(dx < 0 ? 1 : -1)
   }
   const onTouchEndLightbox = (e: React.TouchEvent) => {
+    if (zoom.scale > 1) {
+      touchX.current = null
+      return
+    }
     if (touchX.current == null) return
     const dx = e.changedTouches[0].clientX - touchX.current
     touchX.current = null
@@ -119,6 +162,100 @@ export default function MediaRenderer({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [lightbox, slides.length, goLightbox])
+
+  const dist = (a: React.Touch, b: React.Touch) =>
+    Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+
+  const onZoomTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      e.stopPropagation()
+      gesture.current = {
+        mode: 'pinch',
+        startX: 0,
+        startY: 0,
+        startDist: dist(e.touches[0], e.touches[1]),
+        startScale: zoom.scale,
+        startPanX: zoom.x,
+        startPanY: zoom.y,
+        moved: true,
+      }
+    } else if (e.touches.length === 1 && zoom.scale > 1) {
+      e.stopPropagation()
+      gesture.current = {
+        mode: 'pan',
+        startX: e.touches[0].clientX,
+        startY: e.touches[0].clientY,
+        startDist: 0,
+        startScale: zoom.scale,
+        startPanX: zoom.x,
+        startPanY: zoom.y,
+        moved: false,
+      }
+    }
+  }
+
+  const onZoomTouchMove = (e: React.TouchEvent) => {
+    const g = gesture.current
+    if (g.mode === 'pinch' && e.touches.length === 2) {
+      e.stopPropagation()
+      const ratio = dist(e.touches[0], e.touches[1]) / (g.startDist || 1)
+      setZoom(clampZoom(g.startScale * ratio, g.startPanX, g.startPanY))
+    } else if (g.mode === 'pan' && e.touches.length === 1) {
+      e.stopPropagation()
+      const dx = e.touches[0].clientX - g.startX
+      const dy = e.touches[0].clientY - g.startY
+      if (Math.abs(dx) + Math.abs(dy) > 4) g.moved = true
+      setZoom(clampZoom(g.startScale, g.startPanX + dx, g.startPanY + dy))
+    }
+  }
+
+  const onZoomTouchEnd = (e: React.TouchEvent) => {
+    const g = gesture.current
+    if (g.mode !== 'none') e.stopPropagation()
+    const wasPinch = g.mode === 'pinch'
+    const moved = g.moved
+    gesture.current = { ...g, mode: 'none' }
+    // double-tap toggle (single finger, no drag)
+    if (!wasPinch && !moved && e.changedTouches.length === 1) {
+      const now = Date.now()
+      if (now - lastTap.current < 320) {
+        toggleZoom()
+        lastTap.current = 0
+      } else {
+        lastTap.current = now
+      }
+    }
+  }
+
+  const onZoomWheel = (e: React.WheelEvent) => {
+    e.stopPropagation()
+    stepZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+  }
+
+  const onZoomMouseDown = (e: React.MouseEvent) => {
+    if (zoom.scale <= 1) return
+    e.preventDefault()
+    gesture.current = {
+      mode: 'pan',
+      startX: e.clientX,
+      startY: e.clientY,
+      startDist: 0,
+      startScale: zoom.scale,
+      startPanX: zoom.x,
+      startPanY: zoom.y,
+      moved: false,
+    }
+  }
+  const onZoomMouseMove = (e: React.MouseEvent) => {
+    const g = gesture.current
+    if (g.mode !== 'pan' || e.buttons !== 1) return
+    setZoom(
+      clampZoom(g.startScale, g.startPanX + (e.clientX - g.startX), g.startPanY + (e.clientY - g.startY)),
+    )
+  }
+  const onZoomMouseUp = () => {
+    if (gesture.current.mode === 'pan') gesture.current = { ...gesture.current, mode: 'none' }
+  }
 
   const guard = (e: React.SyntheticEvent) => {
     if (stopCardClick) e.stopPropagation()
@@ -267,9 +404,60 @@ export default function MediaRenderer({
               </button>
             </>
           )}
+          {slides[lightbox].type === 'image' && (
+            <div style={styles.zoomBar} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                style={styles.zoomBtn}
+                aria-label="축소"
+                onClick={() => stepZoom(1 / 1.4)}
+              >
+                −
+              </button>
+              <span style={styles.zoomPct}>{Math.round(zoom.scale * 100)}%</span>
+              <button
+                type="button"
+                style={styles.zoomBtn}
+                aria-label="확대"
+                onClick={() => stepZoom(1.4)}
+              >
+                +
+              </button>
+              {zoom.scale > 1 && (
+                <button type="button" style={styles.zoomReset} onClick={resetZoom}>
+                  원래대로
+                </button>
+              )}
+            </div>
+          )}
           <div style={styles.lbContent} onClick={(e) => e.stopPropagation()}>
             {slides[lightbox].type === 'image' ? (
-              <img src={slides[lightbox].url} alt="" style={styles.lbImg} />
+              <div
+                style={styles.zoomStage}
+                onTouchStart={onZoomTouchStart}
+                onTouchMove={onZoomTouchMove}
+                onTouchEnd={onZoomTouchEnd}
+                onWheel={onZoomWheel}
+                onMouseDown={onZoomMouseDown}
+                onMouseMove={onZoomMouseMove}
+                onMouseUp={onZoomMouseUp}
+                onMouseLeave={onZoomMouseUp}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  toggleZoom()
+                }}
+              >
+                <img
+                  src={slides[lightbox].url}
+                  alt=""
+                  draggable={false}
+                  style={{
+                    ...styles.lbImg,
+                    transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
+                    cursor: zoom.scale > 1 ? 'grab' : 'zoom-in',
+                  }}
+                />
+              </div>
             ) : (
               <video
                 src={slides[lightbox].url}
@@ -444,7 +632,53 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 10,
   },
-  lbImg: { maxWidth: '100%', maxHeight: '75vh', objectFit: 'contain' },
+  lbImg: {
+    maxWidth: '100%',
+    maxHeight: '75vh',
+    objectFit: 'contain',
+    userSelect: 'none',
+    WebkitUserSelect: 'none',
+  },
+  zoomStage: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    maxWidth: '100%',
+    overflow: 'hidden',
+    touchAction: 'none',
+  },
+  zoomBar: {
+    position: 'absolute',
+    top: 16,
+    left: 16,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    zIndex: 1,
+  },
+  zoomBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: '50%',
+    border: 'none',
+    background: 'rgba(255,255,255,0.15)',
+    color: '#fff',
+    fontSize: 18,
+    cursor: 'pointer',
+    lineHeight: '36px',
+    padding: 0,
+  },
+  zoomPct: { color: 'rgba(255,255,255,0.85)', fontSize: 12, minWidth: 40, textAlign: 'center' },
+  zoomReset: {
+    height: 36,
+    borderRadius: 999,
+    border: 'none',
+    background: 'rgba(255,255,255,0.15)',
+    color: '#fff',
+    fontSize: 12,
+    cursor: 'pointer',
+    padding: '0 12px',
+  },
   lbVideo: { maxWidth: '100%', maxHeight: '75vh' },
   lbCount: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
   lbThumbRow: {
