@@ -1,11 +1,12 @@
 'use client'
 
-// CoreNull → CoreRing/HajunAI handoff 발급 버튼 (hajuncore-app 패턴 복제).
-// 자기 서버 프록시(/api/auth/handoffs/<target>)가 corehub_session 쿠키로
-// CoreHub에서 ticket을 발급받고, ticket을 URL hash에 실어 상대 앱
-// /auth/handoff로 이동한다. audience는 서버에서 대상별로 고정된다.
-// handoff는 로그인·매핑된 사용자 전용(B안)이라, 세션이 없으면 막다른
-// 인증 오류 대신 연결 방법을 안내한다. 발급 자격 자체는 서버가 판정한다.
+// CoreNull → CoreRing/HajunAI 이동 버튼.
+// CoreRing은 로그인 없이 바로 열린다. 공유 세션(corehub_session)이 있으면
+// 자기 서버 프록시(/api/auth/handoffs/corering)가 CoreHub에서 ticket을
+// 발급받아 같은 주인으로 이어지고, 세션이 없거나 발급이 안 되면 그냥
+// CoreRing 주소로 이동해 로그인 없이 시작한다. Google 연결은 사용 조건이
+// 아니라 같은 주인 연결·복구 열쇠다.
+// HajunAI는 허용 목록 소유자에게만 보이고, handoff 전용 경로를 유지한다.
 
 import { useEffect, useState } from 'react'
 import { getOwnerKey } from '@/lib/ownerKey'
@@ -27,15 +28,18 @@ const TARGETS: { target: Target; label: string; icon: string; baseUrl: string }[
   },
 ]
 
-const LOGINLESS_GUIDE =
-  '다른 앱 연결은 Google 계정을 연결한 뒤에 열려요. 연결 전에도 이 집에서는 로그인 없이 그대로 지낼 수 있어요.'
+const CORERING_GUIDE =
+  'CoreRing은 로그인 없이 바로 열려요. Google 연결은 같은 주인으로 이어주는 복구 열쇠예요.'
+
+const HAJUNAI_GUIDE =
+  'HajunAI 연결은 Google 계정을 연결한 뒤에 열려요.'
 
 export default function AppHandoffButtons() {
   const [busy, setBusy] = useState<Target | null>(null)
   const [error, setError] = useState('')
   // HajunAI는 일반 공개 전이라 서버 허용 목록에 있는 소유자에게만 보인다.
   const [hajunaiVisible, setHajunaiVisible] = useState(false)
-  // 공유 세션(corehub_session) 보유 여부. 없으면 발급이 막히므로 안내로 바꾼다.
+  // 공유 세션(corehub_session) 보유 여부. 없으면 CoreRing은 그냥 주소로 간다.
   const [handoffReady, setHandoffReady] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -67,7 +71,11 @@ export default function AppHandoffButtons() {
   const openApp = async (target: Target, baseUrl: string, label: string) => {
     if (busy) return
     if (handoffReady === false) {
-      setError(LOGINLESS_GUIDE)
+      if (target === 'corering') {
+        window.location.assign(baseUrl)
+      } else {
+        setError(HAJUNAI_GUIDE)
+      }
       return
     }
     setBusy(target)
@@ -83,9 +91,14 @@ export default function AppHandoffButtons() {
       const ticket = result?.data?.ticket
 
       if (!response.ok || typeof ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
+        // 세션이 없거나 만료됐어도 CoreRing 자체는 로그인 없이 열린다.
+        if (target === 'corering') {
+          window.location.assign(baseUrl)
+          return
+        }
         throw new Error(
           (result?._error === 'auth_required' || result?._error === 'invalid_bearer')
-            ? LOGINLESS_GUIDE
+            ? HAJUNAI_GUIDE
             : '인증 전달에 실패했어요. 잠시 후 다시 시도해 주세요.',
         )
       }
@@ -97,6 +110,10 @@ export default function AppHandoffButtons() {
       destination.hash = new URLSearchParams({ ticket }).toString()
       window.location.assign(destination.toString())
     } catch (e) {
+      if (target === 'corering') {
+        window.location.assign(baseUrl)
+        return
+      }
       setError(e instanceof Error ? e.message : '연결에 실패했어요.')
       setBusy(null)
     }
@@ -128,7 +145,7 @@ export default function AppHandoffButtons() {
       </div>
       {handoffReady === false && !error && (
         <div style={{ fontSize: 12, color: '#9A8470', textAlign: 'center', padding: '0 16px 12px', lineHeight: 1.5 }}>
-          {LOGINLESS_GUIDE}
+          {CORERING_GUIDE}
         </div>
       )}
       {error && (
