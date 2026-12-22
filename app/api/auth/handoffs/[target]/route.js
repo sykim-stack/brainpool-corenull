@@ -1,7 +1,12 @@
 // app/api/auth/handoffs/[target]/route.js
 // CoreNull → CoreRing/HajunAI handoff 발급 프록시 (hajuncore-app 패턴 복제).
 // audience는 클라이언트 입력이 아니라 대상(target)별로 서버에서 고정한다.
-// 자격증명: Authorization Bearer(Supabase access_token) 또는 corehub_session 쿠키.
+// 자격증명:
+// - HajunAI: 허용 목록 + 공유 세션(Authorization Bearer 또는 corehub_session 쿠키)만.
+// - CoreRing: 세션이 있으면 기존 auth handoff, 없으면 로그인리스 owner_key
+//   (x-owner-key 헤더 또는 corenull_owner_key 쿠키)로 link ticket을
+//   서버-서버(COREHUB_FACTS_SECRET)로 발급받아 같은 주인으로 이어진다.
+//   둘 다 없으면 401 auth_required — 클라이언트는 그냥 CoreRing 주소로 간다.
 
 export const dynamic = 'force-dynamic'
 
@@ -67,13 +72,55 @@ function tokenFromRequest(request) {
   }
 }
 
-// 버튼 표시 판정용. HajunAI 허용 여부와 공유 세션 보유 여부만 알려준다.
-// 세션 값 자체는 절대 내보내지 않는다 — 로그인리스 사용자에게 발급
-// 막다른 길 대신 연결 안내를 보여주기 위한 boolean이다.
+// 버튼 표시 판정용. HajunAI 허용 여부와 handoff 가능 여부만 알려준다.
+// handoffReady의 의미: 공유 세션이 있거나, 로그인리스 owner_key가 있어
+// link ticket으로 같은 주인 연결을 시도할 수 있는 상태. (필드명은 유지)
+// 값 자체는 절대 내보내지 않는다 — boolean만이다.
 export async function GET(request) {
+  const handoffReady = tokenFromRequest(request) !== '' || ownerKeyFromRequest(request) !== ''
   return Response.json(
-    { data: { hajunaiVisible: hajunaiVisible(request), handoffReady: tokenFromRequest(request) !== '' } },
+    { data: { hajunaiVisible: hajunaiVisible(request), handoffReady } },
     { headers: { 'Cache-Control': 'no-store' } },
+  )
+}
+
+// 로그인리스 owner_key로 CoreHub link ticket 발급 (서버-서버, secret 필요).
+// 받는 쪽(CoreRing)이 교환하면 같은 주인으로 이어지고, 그쪽에 다른 기존
+// owner가 있으면 기록 병합 없이 alias로 연결된다(primary=들어온 owner).
+async function issueLinkTicket(audience, ownerKey, traceId) {
+  const secret = (process.env.COREHUB_FACTS_SECRET || '').trim()
+  if (!secret) {
+    return Response.json({ _error: 'link_secret_not_configured', traceId }, { status: 503 })
+  }
+
+  let upstream
+  try {
+    upstream = await fetch(`${coreHubBaseUrl()}/api/auth/link-tickets`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'x-corehub-secret': secret,
+      },
+      body: JSON.stringify({ audience, owner_key: ownerKey }),
+    })
+  } catch {
+    return Response.json({ _error: 'corehub_unavailable', traceId }, { status: 503 })
+  }
+
+  const result = await upstream.json().catch(() => null)
+  if (!upstream.ok || typeof result?.data?.ticket !== 'string') {
+    const status = upstream.status === 401 || upstream.status === 400 ? upstream.status : 503
+    return Response.json(
+      { _error: result?._error || result?.error || 'link_ticket_issue_failed', traceId },
+      { status },
+    )
+  }
+
+  return Response.json(
+    { data: result.data, traceId },
+    { status: 201, headers: { 'Cache-Control': 'no-store' } },
   )
 }
 
@@ -91,6 +138,14 @@ export async function POST(request, { params }) {
 
   const token = tokenFromRequest(request)
   if (!token) {
+    // CoreRing은 로그인리스 owner_key만으로 같은 주인 연결을 시도한다.
+    // HajunAI는 허용 목록 + 세션 전용이라 여기서 끝나지 않는다.
+    if (target === 'corering') {
+      const ownerKey = ownerKeyFromRequest(request)
+      if (ownerKey && ownerKey.length <= 200) {
+        return issueLinkTicket(audience, ownerKey, traceId)
+      }
+    }
     return Response.json({ _error: 'auth_required', traceId }, { status: 401 })
   }
 

@@ -27,9 +27,61 @@ export async function POST(request) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
     return Response.json({ _error: 'invalid_ticket', traceId }, { status: 400 })
   }
+  // 이 기기에 이미 있던 로그인리스 owner. 들어온 owner와 다르면 기록을
+  // 병합하지 않고 alias로 연결된다(primary=들어온 owner).
+  const currentOwnerKey =
+    typeof body?.current_owner_key === 'string' && body.current_owner_key.trim().length <= 200
+      ? body.current_owner_key.trim()
+      : ''
   if (!COREHUB_API_URL) {
     return Response.json({ _error: 'corehub_url_not_configured', traceId }, { status: 503 })
   }
+
+  // 1) 로그인리스 link ticket 교환을 먼저 시도한다. 성공하면 세션 쿠키
+  //    없이 owner_key만 돌려준다 — 로그인이 아니라 같은 주인 연결이다.
+  //    link ticket이 아니면 CoreHub가 401을 주고, 그때만 아래 기존
+  //    auth handoff 교환으로 넘어간다.
+  let linkResponse
+  try {
+    linkResponse = await fetch(`${COREHUB_API_URL}/api/auth/link-tickets/exchange`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        ticket,
+        audience: 'corenull',
+        ...(currentOwnerKey ? { current_owner_key: currentOwnerKey } : {}),
+      }),
+    })
+  } catch {
+    return Response.json({ _error: 'corehub_unavailable', traceId }, { status: 503 })
+  }
+
+  if (linkResponse.ok) {
+    const link = await linkResponse.json().catch(() => null)
+    if (typeof link?.data?.owner_key === 'string' && link.data.owner_key) {
+      return Response.json(
+        {
+          data: {
+            owner_key: link.data.owner_key,
+            linked_alias: link.data.linked_alias ?? null,
+          },
+          traceId,
+        },
+        {
+          status: 200,
+          headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+        },
+      )
+    }
+    return Response.json({ _error: 'link_exchange_failed', traceId }, { status: 503 })
+  }
+  if (linkResponse.status !== 401) {
+    const status = linkResponse.status === 400 ? 400 : 503
+    return Response.json({ _error: 'link_exchange_failed', traceId }, { status })
+  }
+
+  // 2) 기존 auth handoff 교환 (공유 세션 발급) — 그대로 유지.
 
   let exchangeResponse
   try {

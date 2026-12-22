@@ -5,7 +5,7 @@ import { setOwnerKey } from '@/lib/ownerKey'
 
 export default function CoreHandoffPage() {
   const started = useRef(false)
-  const [message, setMessage] = useState('인증을 확인하고 있어요…')
+  const [message, setMessage] = useState('연결 확인 중…')
 
   useEffect(() => {
     if (started.current) return
@@ -18,15 +18,22 @@ export default function CoreHandoffPage() {
     const next = ALLOWED_NEXT.includes(nextParam) ? nextParam : '/'
     window.history.replaceState(null, '', window.location.pathname)
     if (!ticket) {
-      setMessage('인증 전달 정보가 없거나 이미 만료되었습니다. 이전 Core에서 다시 시작해 주세요.')
+      setMessage('연결 정보가 없거나 이미 만료되었어요. 이전 Core에서 다시 시작해 주세요.')
       return
     }
+
+    // 이 기기에 이미 있던 주인. 들어온 주인과 다르면 기록을 합치지 않고
+    // alias로 이어져서 양쪽 기록을 함께 볼 수 있다.
+    const currentOwnerKey = localStorage.getItem('corenull_owner_key') || ''
 
     fetch('/api/auth/core-session', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticket }),
+      body: JSON.stringify({
+        ticket,
+        ...(currentOwnerKey ? { current_owner_key: currentOwnerKey } : {}),
+      }),
     })
       .then(async (response) => {
         const result = await response.json().catch(() => null)
@@ -37,14 +44,14 @@ export default function CoreHandoffPage() {
             )
           }
           throw new Error(
-            '인증 전달에 실패했거나 ticket이 만료·사용되었습니다. 이전 Core에서 다시 시작해 주세요.',
+            '연결에 실패했거나 ticket이 만료·사용되었어요. 이전 Core에서 다시 시작해 주세요.',
           )
         }
         setOwnerKey(result.data.owner_key)
-        setMessage('기존 Owner 연결을 확인했습니다. CoreNull로 이동합니다…')
+        setMessage('같은 주인으로 연결됐어요. CoreNull로 이동합니다…')
         window.location.replace(next)
       })
-      .catch((error) => setMessage(error?.message || '인증 전달에 실패했습니다.'))
+      .catch((error) => setMessage(error?.message || '연결에 실패했어요.'))
   }, [])
 
   return (
@@ -67,7 +74,7 @@ export default function CoreHandoffPage() {
           textAlign: 'center',
         }}
       >
-        <h1 style={{ marginTop: 0, fontSize: 20 }}>CoreNull 인증 연결</h1>
+        <h1 style={{ marginTop: 0, fontSize: 20 }}>CoreNull 연결</h1>
         <p role="status" style={{ lineHeight: 1.6 }}>
           {message}
         </p>

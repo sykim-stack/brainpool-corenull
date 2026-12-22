@@ -66,7 +66,13 @@ export async function GET(req) {
   } catch (error) {
     console.error('[mindworld] owner mapping lookup failed:', error?.message || error)
   }
-  const ownerKeys = [...new Set([owner_key, ...mappedOwnerKeys].filter(Boolean))]
+  // 로그인리스 link로 이어진 alias owner의 기록도 함께 본다(읽기만 확장,
+  // 쓰기는 primary 그대로). 조회 실패 시 입력 집합 그대로(fail-soft).
+  const { expandOwnerAliases } = await import('@/lib/identity/ownerAliases.mjs')
+  const ownerKeys = await expandOwnerAliases(
+    supabase,
+    [...new Set([owner_key, ...mappedOwnerKeys].filter(Boolean))],
+  )
 
   const [fruitsRes, postsRes, reactionsRes] = await Promise.all([
     supabase
