@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export type MediaItem = {
   type: 'image' | 'video' | 'audio' | 'pdf' | 'file' | string
@@ -30,6 +31,35 @@ function normalizeItem(m: MediaItem): MediaItem | null {
   else if (!type) type = 'file'
 
   return { ...m, type: type as MediaItem['type'], url }
+}
+
+// Size an image inside the full modal stage without cropping (contain).
+// Landscape fills the stage width, portrait fills the stage height.
+export function containSize(stageW: number, stageH: number, naturalW: number, naturalH: number) {
+  if (!stageW || !stageH || !naturalW || !naturalH) return { width: stageW, height: stageH }
+  const ratio = Math.min(stageW / naturalW, stageH / naturalH)
+  return { width: naturalW * ratio, height: naturalH * ratio }
+}
+
+// Pan may only move as far as the zoomed image actually overflows the stage,
+// so a wide photo zoomed to 250% stays centred vertically instead of
+// drifting into the dark area above/below it.
+export function clampPan(
+  stageW: number,
+  stageH: number,
+  naturalW: number,
+  naturalH: number,
+  scale: number,
+  x: number,
+  y: number,
+) {
+  const rendered = containSize(stageW, stageH, naturalW, naturalH)
+  const maxX = Math.max(0, (rendered.width * scale - stageW) / 2)
+  const maxY = Math.max(0, (rendered.height * scale - stageH) / 2)
+  return {
+    x: Math.min(maxX, Math.max(-maxX, x)),
+    y: Math.min(maxY, Math.max(-maxY, y)),
+  }
 }
 
 function Thumb({ item, active, onSelect }: { item: MediaItem; active: boolean; onSelect: () => void }) {
@@ -79,17 +109,18 @@ export default function MediaRenderer({
     moved: boolean
   }>({ mode: 'none', startX: 0, startY: 0, startDist: 0, startScale: 1, startPanX: 0, startPanY: 0, moved: false })
   const lastTap = useRef(0)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const naturalRef = useRef<{ w: number; h: number } | null>(null)
 
   const clampZoom = useCallback((scale: number, x: number, y: number) => {
     const s = Math.min(4, Math.max(1, scale))
     if (s <= 1) return { scale: 1, x: 0, y: 0 }
-    const maxX = ((s - 1) * (typeof window !== 'undefined' ? window.innerWidth : 800)) / 2
-    const maxY = ((s - 1) * (typeof window !== 'undefined' ? window.innerHeight : 800)) / 2
-    return {
-      scale: s,
-      x: Math.min(maxX, Math.max(-maxX, x)),
-      y: Math.min(maxY, Math.max(-maxY, y)),
-    }
+    const stage = stageRef.current
+    const stageW = stage?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 800)
+    const stageH = stage?.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 800)
+    const natural = naturalRef.current
+    const pan = clampPan(stageW, stageH, natural?.w || stageW, natural?.h || stageH, s, x, y)
+    return { scale: s, ...pan }
   }, [])
 
   const resetZoom = useCallback(() => setZoom({ scale: 1, x: 0, y: 0 }), [])
@@ -105,7 +136,18 @@ export default function MediaRenderer({
 
   useEffect(() => {
     resetZoom()
+    naturalRef.current = null
   }, [lightbox, resetZoom])
+
+  // Lock page scroll while the modal is open so the photo owns the viewport.
+  useEffect(() => {
+    if (lightbox === null) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [lightbox])
 
   if (!media || media.length === 0) return null
 
@@ -363,7 +405,10 @@ export default function MediaRenderer({
         </a>
       ))}
 
-      {lightbox !== null && slides[lightbox] && (
+      {lightbox !== null &&
+        slides[lightbox] &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
           style={styles.overlay}
           onClick={() => setLightbox(null)}
@@ -433,6 +478,7 @@ export default function MediaRenderer({
           <div style={styles.lbContent} onClick={(e) => e.stopPropagation()}>
             {slides[lightbox].type === 'image' ? (
               <div
+                ref={stageRef}
                 style={styles.zoomStage}
                 onTouchStart={onZoomTouchStart}
                 onTouchMove={onZoomTouchMove}
@@ -451,6 +497,12 @@ export default function MediaRenderer({
                   src={slides[lightbox].url}
                   alt=""
                   draggable={false}
+                  onLoad={(e) => {
+                    naturalRef.current = {
+                      w: e.currentTarget.naturalWidth,
+                      h: e.currentTarget.naturalHeight,
+                    }
+                  }}
                   style={{
                     ...styles.lbImg,
                     transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
@@ -485,8 +537,9 @@ export default function MediaRenderer({
               </>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+        document.body,
+        )}
     </div>
   )
 }
@@ -589,15 +642,19 @@ const styles: Record<string, React.CSSProperties> = {
   overlay: {
     position: 'fixed',
     inset: 0,
-    background: 'rgba(0,0,0,0.92)',
-    zIndex: 9999,
+    width: '100vw',
+    height: '100dvh',
+    background: 'rgba(0,0,0,0.96)',
+    // Portalled to <body> and stacked above the header, tab bar and the
+    // floating write (pencil) button, which used to sit on top of the photo.
+    zIndex: 99999,
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'stretch',
     justifyContent: 'center',
   },
   close: {
     position: 'absolute',
-    top: 16,
+    top: 'max(16px, env(safe-area-inset-top))',
     right: 16,
     width: 36,
     height: 36,
@@ -607,7 +664,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
     fontSize: 16,
     cursor: 'pointer',
-    zIndex: 1,
+    zIndex: 3,
   },
   nav: {
     position: 'absolute',
@@ -621,40 +678,52 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
     fontSize: 26,
     cursor: 'pointer',
-    zIndex: 1,
+    zIndex: 3,
   },
   lbContent: {
-    maxWidth: '100%',
-    maxHeight: '100%',
-    padding: 16,
+    width: '100%',
+    height: '100dvh',
+    boxSizing: 'border-box',
+    // Reserve only the control row at the top; the photo gets every
+    // remaining pixel of width and height (no side padding shrinking it).
+    padding: 'calc(max(16px, env(safe-area-inset-top)) + 48px) 0 max(12px, env(safe-area-inset-bottom))',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   lbImg: {
-    maxWidth: '100%',
-    maxHeight: '75vh',
+    // The img box fills the whole stage and contain centres the photo in
+    // it: landscape touches both side edges, portrait touches top/bottom.
+    // Scaling this box is what makes 250% visibly fill the screen; before,
+    // the stage was only as tall as the photo strip and clipped the zoom.
+    width: '100%',
+    height: '100%',
     objectFit: 'contain',
+    display: 'block',
+    transformOrigin: 'center center',
     userSelect: 'none',
     WebkitUserSelect: 'none',
   },
   zoomStage: {
+    flex: 1,
+    width: '100%',
+    minHeight: 0,
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    maxWidth: '100%',
     overflow: 'hidden',
     touchAction: 'none',
   },
   zoomBar: {
     position: 'absolute',
-    top: 16,
+    top: 'max(16px, env(safe-area-inset-top))',
     left: 16,
     display: 'flex',
     alignItems: 'center',
     gap: 6,
-    zIndex: 1,
+    zIndex: 3,
   },
   zoomBtn: {
     width: 36,
@@ -679,7 +748,7 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     padding: '0 12px',
   },
-  lbVideo: { maxWidth: '100%', maxHeight: '75vh' },
+  lbVideo: { width: '100%', flex: 1, minHeight: 0, objectFit: 'contain' },
   lbCount: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
   lbThumbRow: {
     display: 'flex',
