@@ -152,6 +152,20 @@ export default function MePage() {
     }
   }
 
+  const handleUnlink = async () => {
+    const ok = window.confirm(
+      'Google 연결을 해제할까요?\n집과 글은 그대로 남아요. 다른 기기에서 Google로 되찾는 열쇠만 끊어져요. 다시 연결하면 이어져요.',
+    )
+    if (!ok) return
+    const res = await fetch('/api/identity/unlink', { method: 'POST' }).catch(() => null)
+    const data = res ? await res.json().catch(() => null) : null
+    if (res?.ok && data?.data?.unlinked) {
+      setSyncMsg('연결을 해제했어요. 집과 글은 그대로예요.')
+    } else {
+      setSyncMsg(data?.message || '해제하지 못했어요. 먼저 Google 복구 열쇠로 연결해 주세요.')
+    }
+  }
+
   const activeHouse = pickActiveHouse(myHouses)
   const roomCount = activeHouse?.corenull_rooms?.length || 0
   const fruitCount = library?.harvested_fruits?.length || 0
@@ -441,6 +455,18 @@ export default function MePage() {
               ) : (
                 <div style={styles.syncHint}>Google 연결은 관리자 설정 중입니다.</div>
               )}
+            </div>
+          </div>
+
+          <div style={styles.keySection}>
+            <div style={styles.keyTitle}>연결 해제</div>
+            <div style={styles.keyDesc}>
+              Google 복구 열쇠를 끊어요. 집과 글은 그대로 남고, 다시 연결하면 이어져요.
+            </div>
+            <div style={{ padding: '0 16px 12px' }}>
+              <button type="button" style={styles.syncBtn} onClick={handleUnlink}>
+                Google 연결 해제
+              </button>
             </div>
           </div>
 
