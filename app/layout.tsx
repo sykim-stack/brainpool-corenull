@@ -4,9 +4,15 @@ import TabBar from '@/components/blocks/TabBar'
 import FloatingActions from '@/components/blocks/FloatingActions'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://corenull.meesomall.co.kr'),
   title: 'CoreNull',
   description: '언어가 없는 생활 공간',
   manifest: '/manifest.json',
+  openGraph: {
+    siteName: 'CoreNull',
+    type: 'website',
+    locale: 'ko_KR',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
