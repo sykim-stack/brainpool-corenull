@@ -5,10 +5,12 @@ import FloatingActions from '@/components/blocks/FloatingActions'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://corenull.meesomall.co.kr'),
-  title: 'CoreNull',
-  description: '언어가 없는 생활 공간',
+  title: 'CoreNull 코어널 — 마당과 골목이 있는 생활 공간',
+  description: '한국어와 베트남어로 살아가는 사람들의 생활 공간. 마당에 글을 남기고 골목과 광장에서 이웃의 공개방을 둘러봐요.',
   manifest: '/manifest.json',
   openGraph: {
+    title: 'CoreNull 코어널 — 마당과 골목이 있는 생활 공간',
+    description: '한국어와 베트남어로 살아가는 사람들의 생활 공간. 마당에 글을 남기고 골목과 광장에서 이웃의 공개방을 둘러봐요.',
     siteName: 'CoreNull',
     type: 'website',
     locale: 'ko_KR',
