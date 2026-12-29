@@ -3,6 +3,7 @@ import { getSupabase } from '@/lib/supabase'
 import { SITE_URL } from '@/lib/metadata'
 
 // 공개글만 검색 대상이다.
+// 홈(/)은 내 마당으로 가는 개인 입구라 넣지 않는다. 검색 입구는 광장이다.
 // - 광장(공개방 둘러보기 입구)
 // - 공개방이 있는 집의 마당
 // - 공개방 자체
@@ -12,11 +13,6 @@ export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
-    {
-      url: `${SITE_URL}/`,
-      changeFrequency: 'daily',
-      priority: 1,
-    },
     {
       url: `${SITE_URL}/plaza`,
       changeFrequency: 'daily',
