@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: 'CoreNull 코어널 — 마당과 골목이 있는 생활 공간',
   description: '한국어와 베트남어로 살아가는 사람들의 생활 공간. 마당에 글을 남기고 골목과 광장에서 이웃의 공개방을 둘러봐요.',
   manifest: '/manifest.json',
+  verification: {
+    other: {
+      'naver-site-verification': '5df464d9a8f2b3c8edcc97a6caf74bbf33d157e5',
+    },
+  },
   openGraph: {
     title: 'CoreNull 코어널 — 마당과 골목이 있는 생활 공간',
     description: '한국어와 베트남어로 살아가는 사람들의 생활 공간. 마당에 글을 남기고 골목과 광장에서 이웃의 공개방을 둘러봐요.',
