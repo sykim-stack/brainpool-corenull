@@ -159,6 +159,25 @@ const handlePost = async (req, traceId) => {
     return Response.json({ _error: 'not_house_owner', traceId }, { status: 403 })
   }
 
+  // 수확한 열매를 다시 심는 경우: 새 씨앗방 뷰를 만들고 이전 열매와 연결한다.
+  const { data: startPost } = await supabase
+    .from('messages').select('*').eq('id', start_post_id).maybeSingle()
+  if (startPost?.type === 'fruit') {
+    const { reseedFruit } = await import('@/lib/seedPeriod')
+    const reseeded = await reseedFruit(supabase, {
+      fruit: startPost, ownerKey: owner_key, endDate: end_date, title,
+    })
+    if (reseeded.error && !reseeded.alreadyOpen) {
+      return Response.json({ _error: reseeded.error.message || 'reseed_failed', traceId }, { status: 400 })
+    }
+    return Response.json({
+      data: reseeded.page,
+      alreadyOpen: !!reseeded.alreadyOpen,
+      reseeded: true,
+      traceId,
+    })
+  }
+
   const { startSeedRun } = await import('@/lib/seedPeriod')
   const started = await startSeedRun(supabase, {
     roomId: room_id,
