@@ -55,7 +55,10 @@ async function getFullContext(preferredHouseId?: string): Promise<FullContext | 
   }
   
   if (!ownerKeys.length) {
-    const cookieOwnerKey = cookieHeader.match(/corenull_owner_key=([^;]+)/)?.[1]
+    const rawCookieOwnerKey = cookieHeader.match(/corenull_owner_key=([^;]+)/)?.[1]
+    const cookieOwnerKey = rawCookieOwnerKey
+      ? (() => { try { return decodeURIComponent(rawCookieOwnerKey) } catch { return rawCookieOwnerKey } })()
+      : undefined
     if (cookieOwnerKey) {
       ownerKeys = [cookieOwnerKey]
     }
