@@ -159,11 +159,16 @@ const handleGet = async (req, traceId) => {
   if (post_id) {
     const { data, error } = await supabase.from('messages').select('*').eq('id', post_id).single()
     if (error || !data) return Response.json({ _error: 'post_not_found', traceId }, { status: 500 })
-    // 예전 열매는 대표 사진 한 장만 복사돼 있다. 열 때 성장 기록 사진으로 채운다.
+    // 열매를 열면 사진 뭉치가 아니라 씨앗방 뷰(글 단위 시간순)가 보인다.
+    // 원본 글은 복제하지 않고 참조로 끌어온다.
     if (data.type === 'fruit') {
-      const { repairFruitMedia } = await import('@/lib/seedPeriod')
-      const repaired = await repairFruitMedia(supabase, data)
-      return Response.json({ data: repaired, traceId })
+      const { getFruitSeedRoomView } = await import('@/lib/seedPeriod')
+      const seed_room = await getFruitSeedRoomView(supabase, data)
+      const cover = Array.isArray(data.meta?.media) ? data.meta.media.slice(0, 1) : []
+      return Response.json({
+        data: { ...data, meta: { ...(data.meta || {}), media: cover }, seed_room },
+        traceId,
+      })
     }
     return Response.json({ data, traceId })
   }
@@ -200,15 +205,10 @@ const handleGet = async (req, traceId) => {
   const visible = (data || []).filter(
     (p) => !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
   )
-  // 방 목록의 열매글도 사진이 한 장만 남지 않게 보정한다.
-  const fruitRows = visible.filter((p) => p.type === 'fruit')
-  if (fruitRows.length > 0) {
-    const { repairFruitMedia } = await import('@/lib/seedPeriod')
-    for (const fruitRow of fruitRows) {
-      const repaired = await repairFruitMedia(supabase, fruitRow)
-      const idx = visible.findIndex((p) => p.id === fruitRow.id)
-      if (idx >= 0) visible[idx] = repaired
-    }
+  // 방 목록의 열매는 대표 사진 한 장만. 전체 기록은 열매방 뷰에서 글별로 본다.
+  for (const fruitRow of visible.filter((p) => p.type === 'fruit')) {
+    const cover = Array.isArray(fruitRow.meta?.media) ? fruitRow.meta.media.slice(0, 1) : []
+    fruitRow.meta = { ...(fruitRow.meta || {}), media: cover }
   }
   const rows = visible.slice().sort((a, b) => {
     const pa = a.meta?.pinned ? 1 : 0

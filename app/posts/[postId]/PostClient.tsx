@@ -21,6 +21,8 @@ export default function PostDetailPage() {
   const [newComment, setNewComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [fruitLoading, setFruitLoading] = useState(false)
+  const [seedRoom, setSeedRoom] = useState<any>(null)
+  const [placeBusy, setPlaceBusy] = useState(false)
   const [showTranslate, setShowTranslate] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -59,6 +61,7 @@ export default function PostDetailPage() {
       }
       const postData = p.data || null
       setPost(postData)
+      setSeedRoom(postData?.seed_room || null)
       setEditContent(postData?.content || '')
       setEditMedia(postData?.meta?.media || [])
       setComments(c.data?.filter((m: any) => m.type === 'comment') || [])
@@ -222,6 +225,63 @@ export default function PostDetailPage() {
     setFruitLoading(false)
   }
 
+  // 수확 승인: 열매방을 방에 남길지 서재로 보낼지 주인이 정한다.
+  const handlePlace = async (place: 'yard' | 'study') => {
+    if (!post || placeBusy) return
+    setPlaceBusy(true)
+    try {
+      const res = await fetch('/api/corenull/seed-pages', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'place', room_id: post.room_id, owner_key: ownerKey, place }),
+      })
+      const data = await res.json()
+      if (data.data?.fruit) {
+        setPost((prev: any) => ({ ...prev, ...data.data.fruit, seed_room: prev?.seed_room }))
+        setSeedRoom((prev: any) => prev ? { ...prev, place, harvested_at: data.data.fruit.harvested_at || prev.harvested_at } : prev)
+      } else if (place === 'study') {
+        // 이미 마당에 자리 잡은 열매는 수확으로 서재에 보낸다.
+        const hRes = await fetch('/api/corenull/posts', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ post_id: post.id, owner_key: ownerKey, action: 'harvest' }),
+        })
+        const hData = await hRes.json()
+        if (hData.data) {
+          setPost((prev: any) => ({ ...prev, harvested_at: hData.data.harvested_at }))
+          setSeedRoom((prev: any) => prev ? { ...prev, place: 'study', harvested_at: hData.data.harvested_at } : prev)
+        }
+      }
+    } finally {
+      setPlaceBusy(false)
+    }
+  }
+
+  // 수확한 열매를 다시 씨앗으로: 새 씨앗방 뷰가 생기고 뒤를 잇는다.
+  const handleReseed = async () => {
+    if (!post || placeBusy) return
+    const def = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+    const endDate = window.prompt('새 씨앗의 개화일 (YYYY-MM-DD)', def)
+    if (!endDate) return
+    setPlaceBusy(true)
+    try {
+      const res = await fetch('/api/corenull/seed-pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room_id: post.room_id, owner_key: ownerKey,
+          start_post_id: post.id, end_date: endDate,
+          title: String(post.content || '').split('\n')[0] || null,
+        }),
+      })
+      const data = await res.json()
+      if (data.data?.slug) router.push(`/s/${data.data.slug}`)
+      else window.alert('다시 심지 못했어요. 이미 자라는 씨앗이 있을 수 있어요.')
+    } finally {
+      setPlaceBusy(false)
+    }
+  }
+
   const handleComment = async () => {
     if (!newComment.trim() || !post) return
     setSubmitting(true)
@@ -341,12 +401,63 @@ export default function PostDetailPage() {
           </div>
         ) : (
           <>
-            {media.length > 0 && (
-              <div style={{ marginBottom: 12 }}>
-                <MediaRenderer media={media} />
+            {post.type === 'fruit' && seedRoom ? (
+              <div>
+                <div style={styles.fruitRoomHead}>
+                  <div style={styles.fruitRoomTitle}>🍎 열매방</div>
+                  <div style={styles.fruitRoomMeta}>
+                    씨앗방 기록 글 {seedRoom.post_count}개 · 사진 {seedRoom.photo_count}장
+                    {seedRoom.place === 'study' || seedRoom.harvested_at
+                      ? ' · 📚 서재에 수확됨'
+                      : seedRoom.place === 'yard'
+                        ? ' · 🏡 방에 남음'
+                        : ' · 자리 미정'}
+                  </div>
+                  {seedRoom.seed_page_slug && (
+                    <button style={styles.fruitRoomLink} onClick={() => router.push(`/s/${seedRoom.seed_page_slug}`)}>
+                      씨앗방 뷰 열기 →
+                    </button>
+                  )}
+                </div>
+                <div style={styles.content}>{String(post.content || '').split('\n')[0]}</div>
+                {(isHouseOwner || isPostOwner) && (
+                  <div style={styles.fruitActions}>
+                    {!seedRoom.place && !seedRoom.harvested_at && (
+                      <>
+                        <button style={styles.fruitBtn} disabled={placeBusy} onClick={() => handlePlace('yard')}>🏡 방에 남기기</button>
+                        <button style={styles.harvestBtn} disabled={placeBusy} onClick={() => handlePlace('study')}>📚 서재로 수확하기</button>
+                      </>
+                    )}
+                    {seedRoom.place === 'yard' && !seedRoom.harvested_at && (
+                      <button style={styles.harvestBtn} disabled={placeBusy} onClick={() => handlePlace('study')}>📚 서재로 수확하기</button>
+                    )}
+                    {(seedRoom.place === 'study' || seedRoom.harvested_at) && (
+                      <button style={styles.fruitBtn} disabled={placeBusy} onClick={handleReseed}>🌱 다시 씨앗으로 심기</button>
+                    )}
+                  </div>
+                )}
+                <div style={styles.seedRoomList}>
+                  {(seedRoom.posts || []).map((sp: any) => (
+                    <div key={sp.id} style={styles.seedRoomPost}>
+                      <div style={styles.seedRoomDate}>
+                        {sp.role === 'start' ? '🌱 ' : ''}{new Date(sp.created_at).toLocaleDateString('ko-KR')}
+                      </div>
+                      {sp.media?.length > 0 && <MediaRenderer media={sp.media} />}
+                      {sp.content && <div style={styles.seedRoomContent}>{sp.content}</div>}
+                    </div>
+                  ))}
+                </div>
               </div>
+            ) : (
+              <>
+                {media.length > 0 && (
+                  <div style={{ marginBottom: 12 }}>
+                    <MediaRenderer media={media} />
+                  </div>
+                )}
+                <div style={styles.content}>{post.content}</div>
+              </>
             )}
-            <div style={styles.content}>{post.content}</div>
           </>
         )}
 
@@ -460,6 +571,15 @@ const styles: any = {
   translateLabel: { fontSize: 12, color: '#5C4A35' },
   translateResult: { background: '#F5F0E8', borderRadius: 12, padding: 14, fontSize: 14, lineHeight: 1.7, color: '#5C4A35', marginBottom: 12 },
   fruitSection: { margin: '12px 0' },
+  fruitRoomHead: { background: 'rgba(74,124,63,0.07)', border: '1px solid rgba(74,124,63,0.2)', borderRadius: 14, padding: '14px 16px', marginBottom: 12 },
+  fruitRoomTitle: { fontSize: 17, fontWeight: 700, color: '#2C1810', marginBottom: 4 },
+  fruitRoomMeta: { fontSize: 13, color: '#5C4A35', marginBottom: 8 },
+  fruitRoomLink: { border: 'none', background: 'transparent', color: '#4A7C3F', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0 },
+  fruitActions: { display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 16px' },
+  seedRoomList: { display: 'flex', flexDirection: 'column', gap: 20 },
+  seedRoomPost: { borderTop: '1px solid rgba(92,61,46,0.1)', paddingTop: 14 },
+  seedRoomDate: { fontSize: 12, color: '#9A8470', marginBottom: 8 },
+  seedRoomContent: { fontSize: 15, lineHeight: 1.7, color: '#1C1208', whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 8 },
   fruitBtn: { padding: '10px 16px', borderRadius: 10, border: 'none', background: '#2C1810', color: '#FEFCF8', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   harvestBtn: { padding: '10px 16px', borderRadius: 10, border: '1px solid rgba(74,124,63,0.3)', background: '#FEFCF8', color: '#4A7C3F', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   harvestedBadge: { display: 'inline-block', padding: '8px 12px', borderRadius: 10, background: 'rgba(74,124,63,0.1)', color: '#4A7C3F', fontSize: 13, fontWeight: 600 },
