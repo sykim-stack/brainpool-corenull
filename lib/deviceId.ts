@@ -21,6 +21,7 @@ export function getDeviceId(): string {
 
   const newId = crypto.randomUUID()
   localStorage.setItem(DEVICE_ID_KEY, newId)
+  localStorage.setItem('corenull_device_id_created_at', String(Date.now()))
   _cached = newId
   return _cached
 }

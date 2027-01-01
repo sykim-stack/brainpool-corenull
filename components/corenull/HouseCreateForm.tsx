@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useOwnerKey } from '@/hooks/useOwnerKey'
-import { setActiveHouseId } from '@/lib/activeHouse'
+import { setActiveHouseId, clearActiveHouseId } from '@/lib/activeHouse'
+import { clearOwnerKey } from '@/lib/ownerKey'
 import TopBar from '@/components/blocks/TopBar'
 import CoreNullLogo from '@/components/corenull/CoreNullLogo'
 
@@ -180,6 +181,19 @@ export default function HouseCreateForm({
       <div style={styles.notice}>
         🌱 집을 만들면 기본 방 "일상"이 자동으로 생겨요. 한 Owner가 여러 집을 가질 수 있어요.
       </div>
+
+      {existingCount === 0 && (
+        <div style={styles.notice}>
+          이미 집이 있는데 안 보이면 새 집을 만들지 마세요. 이 기기의 연결이 풀린 것일 수 있어요.
+          <button
+            type="button"
+            onClick={() => { clearOwnerKey(); clearActiveHouseId(); window.location.href = '/' }}
+            style={{ display: 'block', marginTop: 6, background: 'none', border: 'none', padding: 0, color: '#2C1810', fontWeight: 700, fontSize: 13, cursor: 'pointer', textDecoration: 'underline' }}
+          >
+            기존 집 연결하기 (코드·Google)
+          </button>
+        </div>
+      )}
 
       <button
         type="submit"

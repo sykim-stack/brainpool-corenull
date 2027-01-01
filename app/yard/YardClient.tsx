@@ -18,6 +18,7 @@ import { buildHouseRingData } from '@/lib/houseRings'
 import { houseHeroBackground, houseAvatarUrl } from '@/lib/houseImages'
 import { createYardSampleView } from '@/lib/livingSamples'
 import { setActiveHouseId } from '@/lib/activeHouse'
+import { getOwnerKey } from '@/lib/ownerKey'
 import { mapOpportunities, dismissDiscovery } from '@/lib/discoveries'
 import { mapSeedRooms } from '@/lib/seedRooms'
 
@@ -154,10 +155,8 @@ export default function YardClient({ initialData, isServerComponent }: YardClien
         setRecommended(ctx.alleyNeighbors.length > 0 ? mapNeighborsToChips(ctx.alleyNeighbors) : sample.recommended)
       }
     } else if (!isServerComponent) {
-      // 클라이언트 폴백: localStorage에서 owner_key 읽기
-      const key = localStorage.getItem('corenull_owner_key')
-      const legacyDevice = localStorage.getItem('corenull_device_id')
-      const finalKey = key || legacyDevice
+      // 클라이언트 폴백: localStorage → 쿠키 복원까지 포함해 owner_key 읽기
+      const finalKey = getOwnerKey()
       if (finalKey) {
         setOwnerKey(finalKey)
       }
