@@ -159,6 +159,12 @@ const handleGet = async (req, traceId) => {
   if (post_id) {
     const { data, error } = await supabase.from('messages').select('*').eq('id', post_id).single()
     if (error || !data) return Response.json({ _error: 'post_not_found', traceId }, { status: 500 })
+    // 예전 열매는 대표 사진 한 장만 복사돼 있다. 열 때 성장 기록 사진으로 채운다.
+    if (data.type === 'fruit') {
+      const { repairFruitMedia } = await import('@/lib/seedPeriod')
+      const repaired = await repairFruitMedia(supabase, data)
+      return Response.json({ data: repaired, traceId })
+    }
     return Response.json({ data, traceId })
   }
 
@@ -194,6 +200,16 @@ const handleGet = async (req, traceId) => {
   const visible = (data || []).filter(
     (p) => !(p.type === 'fruit' && (p.harvested_at || p.meta?.place === 'study' || p.meta?.archived))
   )
+  // 방 목록의 열매글도 사진이 한 장만 남지 않게 보정한다.
+  const fruitRows = visible.filter((p) => p.type === 'fruit')
+  if (fruitRows.length > 0) {
+    const { repairFruitMedia } = await import('@/lib/seedPeriod')
+    for (const fruitRow of fruitRows) {
+      const repaired = await repairFruitMedia(supabase, fruitRow)
+      const idx = visible.findIndex((p) => p.id === fruitRow.id)
+      if (idx >= 0) visible[idx] = repaired
+    }
+  }
   const rows = visible.slice().sort((a, b) => {
     const pa = a.meta?.pinned ? 1 : 0
     const pb = b.meta?.pinned ? 1 : 0
