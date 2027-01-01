@@ -412,8 +412,9 @@ export default function PostDetailPage() {
       {showShare && (
         <ShareModal
           onClose={() => setShowShare(false)}
-          url={typeof window !== 'undefined' ? window.location.href : ''}
+          url={`https://corenull.meesomall.co.kr/posts/${postId}`}
           title={post.content?.slice(0, 40) || '이야기'}
+          allowFacebook={room?.visibility === 'public'}
         />
       )}
     </div>

@@ -5,6 +5,9 @@ import { getSupabase } from '@/lib/supabase'
 // 설계: 집별로 검색에 걸리되, 공개글(공개방)만 검색 대상이다.
 export const SITE_URL = 'https://corenull.meesomall.co.kr'
 
+// 공유 미리보기 기본 카드. 글 사진이 없을 때 페이스북 카드에 뜬다.
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/opengraph-image`
+
 export const noindexMetadata: Metadata = {
   robots: { index: false, follow: false },
 }
@@ -34,8 +37,11 @@ export async function getRoomMetadata(roomId: string): Promise<Metadata> {
         title: room.room_name ?? 'CoreNull',
         description: `${room.room_name} — CoreNull`,
         url,
+        siteName: 'CoreNull',
         type: 'website',
+        images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630 }],
       },
+      twitter: { card: 'summary_large_image' },
     }
   } catch {
     return noindexMetadata
@@ -79,8 +85,9 @@ export async function getPostMetadata(postId: string): Promise<Metadata> {
         title: preview || 'CoreNull 이야기',
         description: preview,
         url,
+        siteName: 'CoreNull',
         type: 'article',
-        ...(firstImage ? { images: [{ url: firstImage.url }] } : {}),
+        images: [{ url: firstImage ? firstImage.url : DEFAULT_OG_IMAGE, width: 1200, height: 630 }],
       },
     }
   } catch {
@@ -117,8 +124,11 @@ export async function getHouseMetadata(houseId: string): Promise<Metadata> {
         title: house.title ?? 'CoreNull',
         description: house.description || `${house.title} — CoreNull`,
         url,
+        siteName: 'CoreNull',
         type: 'website',
+        images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630 }],
       },
+      twitter: { card: 'summary_large_image' },
     }
   } catch {
     return noindexMetadata
