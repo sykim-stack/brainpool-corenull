@@ -6,9 +6,11 @@ interface ShareModalProps {
   url: string
   title: string
   onClose: () => void
+  // 공개글만 페이스북 공유 대상이다. 비공개/이웃/가족 방 글에서는 켜지 않는다.
+  allowFacebook?: boolean
 }
 
-export default function ShareModal({ url, title, onClose }: ShareModalProps) {
+export default function ShareModal({ url, title, onClose, allowFacebook = false }: ShareModalProps) {
   const [copied, setCopied] = useState(false)
   const [isKakao, setIsKakao] = useState(false)
 
@@ -58,6 +60,18 @@ export default function ShareModal({ url, title, onClose }: ShareModalProps) {
           <button style={styles.primaryBtn} onClick={handleShare}>
             🔗 공유하기
           </button>
+        )}
+
+        {/* 페이스북 공유: 공개글만. 미리보기 카드는 페이지 OG 태그가 만든다. */}
+        {allowFacebook && (
+          <a
+            style={styles.facebookBtn}
+            href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            페이스북에 공유
+          </a>
         )}
 
         {/* 2순위: 링크 복사 */}
@@ -110,6 +124,13 @@ const styles: Record<string, React.CSSProperties> = {
     background: '#2C1810', color: 'white',
     border: 'none', borderRadius: 12,
     fontSize: 14, fontWeight: 600, cursor: 'pointer',
+  },
+  facebookBtn: {
+    width: '100%', padding: '14px',
+    background: '#1877F2', color: 'white',
+    border: 'none', borderRadius: 12,
+    fontSize: 14, fontWeight: 600, cursor: 'pointer',
+    textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box',
   },
   secondaryBtn: {
     width: '100%', padding: '14px',

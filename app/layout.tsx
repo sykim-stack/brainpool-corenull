@@ -19,7 +19,9 @@ export const metadata: Metadata = {
     siteName: 'CoreNull',
     type: 'website',
     locale: 'ko_KR',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630 }],
   },
+  twitter: { card: 'summary_large_image' },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
