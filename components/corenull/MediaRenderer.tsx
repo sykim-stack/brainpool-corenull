@@ -494,7 +494,7 @@ export default function MediaRenderer({
                   toggleZoom()
                 }}
               >
-                <img
+                <img loading="lazy" decoding="async"
                   src={slides[lightbox].url}
                   alt=""
                   draggable={false}
