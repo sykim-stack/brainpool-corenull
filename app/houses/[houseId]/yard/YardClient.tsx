@@ -493,7 +493,7 @@ export default function YardClient({
         ring={buildHouseRingData({ createdAt: house?.created_at, roomCount: rooms.length, neighborCount })}
         avatar={
           houseAvatarUrl(house) ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={houseAvatarUrl(house)!}
               alt=""
               style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover' }}
