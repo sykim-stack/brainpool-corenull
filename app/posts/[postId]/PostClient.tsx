@@ -381,7 +381,7 @@ export default function PostDetailPage() {
                   {m.type === 'video' ? (
                     <video src={m.url} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8 }} />
                   ) : (
-                    <img src={m.url} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+                    <img loading="lazy" decoding="async" src={m.url} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8 }} />
                   )}
                   <button type="button" onClick={() => handleRemoveMedia(i)} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: '50%', border: 'none', background: '#2C1810', color: '#fff', fontSize: 12, cursor: 'pointer' }}>×</button>
                 </div>
