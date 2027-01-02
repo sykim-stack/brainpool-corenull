@@ -83,7 +83,7 @@ function Thumb({ item, active, onSelect }: { item: MediaItem; active: boolean; o
           <span style={styles.thumbVideoBadge}>▶</span>
         </>
       ) : (
-        <img src={item.url} alt="" style={styles.thumbMedia} />
+        <img src={item.url} alt="" loading="lazy" decoding="async" style={styles.thumbMedia} />
       )}
     </button>
   )
@@ -326,6 +326,8 @@ export default function MediaRenderer({
             <img
               src={current.url}
               alt=""
+              loading="lazy"
+              decoding="async"
               style={styles.cover}
               onClick={(e) => {
                 guard(e)
@@ -338,8 +340,7 @@ export default function MediaRenderer({
               style={styles.cover}
               muted
               playsInline
-              autoPlay
-              loop
+              preload="metadata"
               onClick={(e) => {
                 guard(e)
                 setLightbox(safeIndex)
