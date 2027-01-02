@@ -348,7 +348,7 @@ export default function WritePage() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             {mediaFiles.map((m, i) => (
               <div key={i} style={{ position: 'relative' }}>
-                {m.type === 'image' ? <img src={m.url} alt="" style={{ width: 80, height: 80, borderRadius: 10, objectFit: 'cover' }} /> : <div style={{ width: 80, height: 80, borderRadius: 10, background: '#2d4a3e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>🎬</div>}
+                {m.type === 'image' ? <img loading="lazy" decoding="async" src={m.url} alt="" style={{ width: 80, height: 80, borderRadius: 10, objectFit: 'cover' }} /> : <div style={{ width: 80, height: 80, borderRadius: 10, background: '#2d4a3e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>🎬</div>}
                 <button type="button" style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: '50%', background: '#2C1810', color: 'white', border: 'none', fontSize: 10, cursor: 'pointer' }} onClick={() => removeMedia(i)}>✕</button>
               </div>
             ))}
