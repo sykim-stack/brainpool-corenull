@@ -358,7 +358,7 @@ export default function NeighborContentBlock({
                     size={128}
                     centerContent={
                       current?.avatarUrl ? (
-                        <img src={current.avatarUrl} alt="" style={styles.avatarImg} />
+                        <img loading="lazy" decoding="async" src={current.avatarUrl} alt="" style={styles.avatarImg} />
                       ) : (
                         <span style={{ fontSize: 28 }}>{current?.langFlag || '🏡'}</span>
                       )
@@ -575,7 +575,7 @@ export default function NeighborContentBlock({
                       setRoomIdx(index)
                     }}
                   >
-                    <img src={resolveRoomCover(room)} alt="" style={styles.roomThumbnailImage} />
+                    <img loading="lazy" decoding="async" src={resolveRoomCover(room)} alt="" style={styles.roomThumbnailImage} />
                     <span
                       className="cn-room-lantern-dot"
                       data-level={thumbLight}
@@ -638,7 +638,7 @@ export default function NeighborContentBlock({
                       }}
                     >
                       {neighbor.coverUrl ? (
-                        <img src={neighbor.coverUrl} alt="" style={styles.selectorHeroImage} />
+                        <img loading="lazy" decoding="async" src={neighbor.coverUrl} alt="" style={styles.selectorHeroImage} />
                       ) : (
                         <span style={styles.selectorHeroFlag}>{neighbor.langFlag || '🏡'}</span>
                       )}
@@ -652,7 +652,7 @@ export default function NeighborContentBlock({
                       )}
                       <span style={styles.selectorAvatarBadge}>
                         {neighbor.avatarUrl ? (
-                          <img src={neighbor.avatarUrl} alt="" style={styles.selectorImage} />
+                          <img loading="lazy" decoding="async" src={neighbor.avatarUrl} alt="" style={styles.selectorImage} />
                         ) : (
                           neighbor.langFlag || '🏡'
                         )}

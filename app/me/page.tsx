@@ -286,7 +286,7 @@ export default function MePage() {
           })}
           avatar={
             houseAvatarUrl(activeHouse) ? (
-              <img
+              <img loading="lazy" decoding="async"
                 src={houseAvatarUrl(activeHouse)!}
                 alt=""
                 style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}

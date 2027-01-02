@@ -72,7 +72,7 @@ function NeighborAvatar({
     <button type="button" onClick={onClick} style={styles.relAvatarBtn}>
       <div style={styles.relAvatarCircle}>
         {row.avatarUrl ? (
-          <img src={row.avatarUrl} alt="" style={styles.relAvatarImg} />
+          <img loading="lazy" decoding="async" src={row.avatarUrl} alt="" style={styles.relAvatarImg} />
         ) : (
           <span style={styles.relAvatarInitial}>{initial}</span>
         )}

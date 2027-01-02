@@ -41,7 +41,7 @@ export default function PostCompactRow({ post, thumbnailUrl, badges = [], onClic
 
   return (
     <div style={styles.row} onClick={onClick} role={onClick ? 'button' : undefined}>
-      {thumbnailUrl && <img src={thumbnailUrl} alt="" style={styles.thumb} />}
+      {thumbnailUrl && <img loading="lazy" decoding="async" src={thumbnailUrl} alt="" style={styles.thumb} />}
 
       <div style={styles.info}>
         <p style={styles.content}>
