@@ -53,35 +53,23 @@ const handler = async (req) => {
     return Response.json({ _error: 'image_too_large', traceId }, { status: 400 })
   }
 
-  const { getSupabase } = await import('@/lib/supabase')
-  const supabase = getSupabase()
-  if (!supabase) {
-    return Response.json({ _error: 'supabase_init_failed', traceId }, { status: 500 })
-  }
+  const { r2Config, r2PresignedPut } = await import('@/lib/r2')
+  const r2 = r2Config()
+  if (!r2) return Response.json({ _error: 'r2_not_configured', traceId }, { status: 500 })
 
-  const bucket = isImage ? 'corenull-images' : 'corenull-videos'
+  const bucket = isImage ? 'images' : 'videos'
   const nameExt = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() : null
   const ext = EXT[contentType] || nameExt || (isVideo ? 'mp4' : 'jpg')
   const path = post_id
-    ? `${post_id}/${crypto.randomUUID()}.${ext}`
-    : `orphan/${crypto.randomUUID()}.${ext}`
+    ? `${bucket}/${post_id}/${crypto.randomUUID()}.${ext}`
+    : `${bucket}/orphan/${crypto.randomUUID()}.${ext}`
 
-  const { data, error } = await supabase.storage.from(bucket).createSignedUploadUrl(path)
-  if (error || !data?.signedUrl) {
-    return Response.json(
-      { _error: error?.message || 'signed_url_failed', traceId },
-      { status: 500 }
-    )
-  }
-
-  const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path)
-
+  const signedUrl = await r2PresignedPut(r2, path, contentType)
   return Response.json({
     data: {
-      signedUrl: data.signedUrl,
-      token: data.token,
-      path: data.path || path,
-      publicUrl: urlData.publicUrl,
+      signedUrl,
+      path,
+      publicUrl: `${r2.publicBase}/${path}`,
       bucket,
       type: isImage ? 'image' : 'video',
       contentType,
