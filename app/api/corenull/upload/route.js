@@ -39,9 +39,9 @@ const handlePost = async (req, traceId) => {
     return Response.json({ _error: 'files_required', traceId }, { status: 500 })
   }
 
-  const { getSupabase } = await import('@/lib/supabase')
-  const supabase = getSupabase()
-  if (!supabase) return Response.json({ _error: 'supabase_init_failed', traceId }, { status: 500 })
+  const { r2Config, r2Put } = await import('@/lib/r2')
+  const r2 = r2Config()
+  if (!r2) return Response.json({ _error: 'r2_not_configured', traceId }, { status: 500 })
 
   const results = []
 
@@ -64,36 +64,23 @@ const handlePost = async (req, traceId) => {
       continue
     }
 
-    const bucket = isImage ? 'corenull-images' : 'corenull-videos'
+    const bucket = isImage ? 'images' : 'videos'
     const ext = isImage
       ? (IMAGE_EXT[mime] || 'jpg')
       : (file.name.split('.').pop() || 'mp4')
     const path = post_id
-      ? `${post_id}/${crypto.randomUUID()}.${ext}`
-      : `orphan/${crypto.randomUUID()}.${ext}`
+      ? `${bucket}/${post_id}/${crypto.randomUUID()}.${ext}`
+      : `${bucket}/orphan/${crypto.randomUUID()}.${ext}`
 
     const arrayBuffer = await file.arrayBuffer()
     const buffer = new Uint8Array(arrayBuffer)
 
-    const { error } = await supabase.storage
-      .from(bucket)
-      .upload(path, buffer, {
-        contentType: mime,
-        upsert: false,
-      })
-
-    if (error) {
-      results.push({ _error: error.message, file: file.name })
-      continue
+    try {
+      const url = await r2Put(r2, path, buffer, mime)
+      results.push({ type: isImage ? 'image' : 'video', url, file: file.name })
+    } catch (e) {
+      results.push({ _error: e.message, file: file.name })
     }
-
-    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path)
-
-    results.push({
-      type: isImage ? 'image' : 'video',
-      url: urlData.publicUrl,
-      file: file.name,
-    })
   }
 
   return Response.json({ data: results, traceId })
