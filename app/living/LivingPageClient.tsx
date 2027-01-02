@@ -207,7 +207,7 @@ export default function LivingPageClient({ initialData }: LivingPageClientProps)
         ring={buildHouseRingData({ createdAt: house?.created_at, roomCount, neighborCount })}
         avatar={
           houseAvatarUrl(house) ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={houseAvatarUrl(house)!}
               alt=""
               style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover' }}
