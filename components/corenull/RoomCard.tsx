@@ -74,7 +74,7 @@ export default function RoomCard({ room, houseName, onClick, large = false }: Ro
     >
       {hasImage && (
         <>
-          <img src={room.latest_message!.image_url!} alt="" style={styles.img} />
+          <img loading="lazy" decoding="async" src={room.latest_message!.image_url!} alt="" style={styles.img} />
           <div style={styles.scrim} />
         </>
       )}
